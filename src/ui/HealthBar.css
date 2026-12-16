@@ -1,0 +1,87 @@
+@import url("https://fonts.googleapis.com/css2?family=Fira+Sans:wght@700&display=swap");
+
+/* Health bar. Every size is in --u, so --hb-scale resizes the whole thing.
+   --hb-fill is the filled share, 0 to 1. --hb-width stretches the middle only. */
+.hb {
+  --hb-scale: 1;
+  --hb-width: 148;
+  --hb-fill: 1;
+  --u: calc(1px * var(--hb-scale));
+
+  /* colours sampled from the reference image */
+  --hb-gold-light: #dce2a7;
+  --hb-gold: #c89353;
+  --hb-gold-warm: #f5b054;
+  --hb-gold-dark: #af5017;
+  --hb-ink: #0b0604;
+  --hb-red: #f5112a;
+  --hb-red-edge: #d20d25;
+  --hb-text: #ffffff;
+
+  /* not in the reference: the empty track and the damage trail */
+  --hb-track: #3a0a12;
+  --hb-trail: #ffd9a0;
+
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--hb-width) * var(--u));
+  height: calc(24 * var(--u));
+  margin: calc(2 * var(--u));
+  color: var(--hb-text);
+  font: 700 calc(16 * var(--u)) / 1 "Fira Sans", "Trebuchet MS", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* Pointed layers, back to front. --y and --x are the insets, --c the length of the point. */
+.hb__outline, .hb__frame, .hb__gap, .hb__well {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--y) * var(--u)) calc(var(--x) * var(--u));
+  --k: calc(var(--c) * var(--u));
+  clip-path: polygon(
+    var(--k) 0, calc(100% - var(--k)) 0, 100% 50%,
+    calc(100% - var(--k)) 100%, var(--k) 100%, 0 50%
+  );
+}
+.hb__outline { --y: -1.5; --x: -1.95; --c: 11.25; background: var(--hb-ink); }
+.hb__frame   { --y: 0;    --x: 0;     --c: 10;    background: linear-gradient(var(--hb-gold-light), var(--hb-gold) 49%, var(--hb-gold-warm) 51%, var(--hb-gold-dark)); }
+.hb__gap     { --y: 2;    --x: 2.6;   --c: 8.33;  background: var(--hb-ink); }
+.hb__well    { --y: 3;    --x: 3.9;   --c: 7.5;   background: var(--hb-track); }
+
+.hb__trail, .hb__fill {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--hb-fill));
+  transform-origin: left;
+}
+.hb__fill  { background: linear-gradient(var(--hb-red-edge), var(--hb-red) 18%); transition: transform 160ms ease-out; }
+.hb__trail { background: var(--hb-trail); transition: transform 450ms ease-in 350ms; }
+
+.hb__glint {
+  position: absolute;
+  left: calc(3.5 * var(--u));
+  top: calc(4 * var(--u));
+  width: calc(5 * var(--u));
+  height: calc(1.5 * var(--u));
+  rotate: -50deg;
+  background: rgb(255 255 255 / 0.6);
+}
+
+.hb__value {
+  -webkit-text-stroke: calc(3 * var(--u)) var(--hb-ink);
+  paint-order: stroke fill;
+}
+
+/* 25% health or less */
+.hb[data-low="true"] .hb__fill { animation: hb-low 900ms ease-in-out infinite alternate; }
+@keyframes hb-low { to { filter: brightness(0.65); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hb__fill, .hb__trail { transition: none; }
+  .hb[data-low="true"] .hb__fill { animation: none; }
+}

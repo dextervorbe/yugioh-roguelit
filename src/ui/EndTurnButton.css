@@ -1,0 +1,117 @@
+@import url("https://fonts.googleapis.com/css2?family=Fira+Sans:wght@700&display=swap");
+
+/* End Turn button. Every size is in --u, so --etb-scale resizes the whole thing. */
+.etb {
+  --etb-scale: 1;
+  --u: calc(1px * var(--etb-scale));
+
+  /* colours sampled from the reference image */
+  --etb-gold-light: #ecce81;
+  --etb-gold: #d8a945;
+  --etb-gold-dark: #a8560f;
+  --etb-gap: #2c0806;
+  --etb-rim: #fb852e;
+  --etb-red-top: #d00402;
+  --etb-red: #940202;
+  --etb-red-bottom: #760000;
+  --etb-ink: #100c09;
+  --etb-text: #f6f7f6;
+
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(10 * var(--u));
+  box-sizing: border-box;
+  min-width: calc(182 * var(--u));
+  height: calc(64 * var(--u));
+  margin: calc(10 * var(--u)) calc(6 * var(--u)); /* room for spurs and studs */
+  padding: 0 calc(21 * var(--u));
+  border: 0;
+  background: none;
+  color: var(--etb-text);
+  font: 700 calc(24 * var(--u)) / 1 "Fira Sans", "Trebuchet MS", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 calc(3 * var(--u)) 0 rgb(0 0 0 / 0.55));
+  transition: filter 120ms ease-out, transform 60ms ease-out;
+}
+
+/* Chamfered layers, back to front. --i is the inset, --c the corner cut. */
+.etb__frame, .etb__gap, .etb__rim, .etb__panel {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--i) * var(--u));
+  --k: calc(var(--c) * var(--u));
+  clip-path: polygon(
+    var(--k) 0, calc(100% - var(--k)) 0,
+    100% var(--k), 100% calc(100% - var(--k)),
+    calc(100% - var(--k)) 100%, var(--k) 100%,
+    0 calc(100% - var(--k)), 0 var(--k)
+  );
+}
+.etb__frame { --i: 0;   --c: 12; background: linear-gradient(var(--etb-gold-light), var(--etb-gold) 45%, var(--etb-gold-dark)); }
+.etb__gap   { --i: 5;   --c: 9;  background: var(--etb-gap); }
+.etb__rim   { --i: 7;   --c: 8;  background: linear-gradient(var(--etb-rim), var(--etb-red) 50%, #c03a08); }
+.etb__panel { --i: 8.5; --c: 7;  background: linear-gradient(var(--etb-red-top), var(--etb-red) 40%, var(--etb-red-bottom)); }
+
+.etb__stud {
+  position: absolute;
+  top: 50%;
+  width: calc(12 * var(--u));
+  height: calc(16 * var(--u));
+  translate: 0 -50%;
+  background: linear-gradient(var(--etb-gold-light) 50%, var(--etb-gold-dark) 50%);
+  clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%);
+}
+.etb__stud--left  { left:  calc(-6 * var(--u)); }
+.etb__stud--right { right: calc(-6 * var(--u)); }
+
+.etb__spur {
+  position: absolute;
+  right: calc(-5 * var(--u));
+  width: calc(42 * var(--u));
+  height: calc(22 * var(--u));
+  fill: var(--etb-gold);
+  pointer-events: none;
+}
+.etb__spur--top    { top: calc(-9 * var(--u)); }
+.etb__spur--bottom { bottom: calc(-9 * var(--u)); transform: scaleY(-1); }
+.etb__facet { fill: var(--etb-gold-light); }
+.etb__spur--bottom .etb__facet { fill: var(--etb-gold-dark); }
+
+.etb__icon {
+  flex: none;
+  width: calc(33 * var(--u));
+  height: calc(33 * var(--u));
+  overflow: visible;
+}
+.etb__icon path { stroke: var(--etb-ink); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+.etb__icon .etb__shade { fill: #b9b9a3; stroke: none; }
+.etb__blade { fill: var(--etb-text); }
+.etb__hilt  { fill: #f7d040; }
+
+.etb__label {
+  -webkit-text-stroke: calc(4 * var(--u)) var(--etb-ink);
+  paint-order: stroke fill;
+}
+
+/* States */
+@media (hover: hover) {
+  .etb:hover:not(:disabled) { filter: drop-shadow(0 calc(3 * var(--u)) 0 rgb(0 0 0 / 0.55)) brightness(1.18); }
+}
+.etb:active:not(:disabled) {
+  transform: translateY(calc(2 * var(--u)));
+  filter: drop-shadow(0 calc(1 * var(--u)) 0 rgb(0 0 0 / 0.55)) brightness(0.85);
+}
+.etb:focus-visible { outline: calc(2 * var(--u)) solid #fff; outline-offset: calc(11 * var(--u)); }
+.etb:disabled { cursor: not-allowed; filter: grayscale(0.9) brightness(0.65); }
+
+@media (prefers-reduced-motion: reduce) {
+  .etb { transition: none; }
+  .etb:active:not(:disabled) { transform: none; }
+}

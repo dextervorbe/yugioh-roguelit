@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>End Turn button</title>
+<link rel="stylesheet" href="EndTurnButton.css">
+<style>
+body { margin: 0; min-height: 100vh; display: flex; flex-wrap: wrap; gap: 48px; align-items: center; justify-content: center; background: #0e0540; }
+</style>
+</head>
+<body>
+<!-- Copy from here -->
+<button type="button" class="etb" id="end-turn">
+  <span class="etb__frame"></span>
+  <span class="etb__gap"></span>
+  <span class="etb__rim"></span>
+  <span class="etb__panel"></span>
+  <span class="etb__stud etb__stud--left"></span>
+  <span class="etb__stud etb__stud--right"></span>
+  <svg class="etb__spur etb__spur--top" viewBox="0 0 42 22" aria-hidden="true"><path d="M0 12 2 6 7 9 14 5 13 10 20 9 22 0 28 4 37 12 41 21 37 19 31 13 29 14Z"/><path class="etb__facet" d="M22 0 28 4 37 12 41 21 37 17 27 9Z"/></svg>
+  <svg class="etb__spur etb__spur--bottom" viewBox="0 0 42 22" aria-hidden="true"><path d="M0 12 2 6 7 9 14 5 13 10 20 9 22 0 28 4 37 12 41 21 37 19 31 13 29 14Z"/><path class="etb__facet" d="M22 0 28 4 37 12 41 21 37 17 27 9Z"/></svg>
+  <svg class="etb__icon" viewBox="0 0 33 33" aria-hidden="true"><g transform="translate(16.5 16.5) rotate(-45)"><path class="etb__blade" d="M0-21 3.6-16V6H-3.6V-16Z"/><path class="etb__shade" d="M0-21 3.6-16V6H0Z"/><path class="etb__hilt" d="M-7.5 6H7.5V10H2V16.5H3V21H-3V16.5H-2V10H-7.5Z"/></g><g transform="translate(16.5 16.5) rotate(45)"><path class="etb__blade" d="M0-21 3.6-16V6H-3.6V-16Z"/><path class="etb__shade" d="M0-21 3.6-16V6H0Z"/><path class="etb__hilt" d="M-7.5 6H7.5V10H2V16.5H3V21H-3V16.5H-2V10H-7.5Z"/></g></svg>
+  <span class="etb__label">End Turn</span>
+</button>
+<!-- to here -->
+
+<!-- Same markup, larger, and disabled -->
+<button type="button" class="etb" style="--etb-scale: 2">
+  <span class="etb__frame"></span>
+  <span class="etb__gap"></span>
+  <span class="etb__rim"></span>
+  <span class="etb__panel"></span>
+  <span class="etb__stud etb__stud--left"></span>
+  <span class="etb__stud etb__stud--right"></span>
+  <svg class="etb__spur etb__spur--top" viewBox="0 0 42 22" aria-hidden="true"><path d="M0 12 2 6 7 9 14 5 13 10 20 9 22 0 28 4 37 12 41 21 37 19 31 13 29 14Z"/><path class="etb__facet" d="M22 0 28 4 37 12 41 21 37 17 27 9Z"/></svg>
+  <svg class="etb__spur etb__spur--bottom" viewBox="0 0 42 22" aria-hidden="true"><path d="M0 12 2 6 7 9 14 5 13 10 20 9 22 0 28 4 37 12 41 21 37 19 31 13 29 14Z"/><path class="etb__facet" d="M22 0 28 4 37 12 41 21 37 17 27 9Z"/></svg>
+  <svg class="etb__icon" viewBox="0 0 33 33" aria-hidden="true"><g transform="translate(16.5 16.5) rotate(-45)"><path class="etb__blade" d="M0-21 3.6-16V6H-3.6V-16Z"/><path class="etb__shade" d="M0-21 3.6-16V6H0Z"/><path class="etb__hilt" d="M-7.5 6H7.5V10H2V16.5H3V21H-3V16.5H-2V10H-7.5Z"/></g><g transform="translate(16.5 16.5) rotate(45)"><path class="etb__blade" d="M0-21 3.6-16V6H-3.6V-16Z"/><path class="etb__shade" d="M0-21 3.6-16V6H0Z"/><path class="etb__hilt" d="M-7.5 6H7.5V10H2V16.5H3V21H-3V16.5H-2V10H-7.5Z"/></g></svg>
+  <span class="etb__label">End Turn</span>
+</button>
+<button type="button" class="etb" disabled>
+  <span class="etb__frame"></span>
+  <span class="etb__gap"></span>
+  <span class="etb__rim"></span>
+  <span class="etb__panel"></span>
+  <span class="etb__stud etb__stud--left"></span>
+  <span class="etb__stud etb__stud--right"></span>
+  <svg class="etb__spur etb__spur--top" viewBox="0 0 42 22" aria-hidden="true"><path d="M0 12 2 6 7 9 14 5 13 10 20 9 22 0 28 4 37 12 41 21 37 19 31 13 29 14Z"/><path class="etb__facet" d="M22 0 28 4 37 12 41 21 37 17 27 9Z"/></svg>
+  <svg class="etb__spur etb__spur--bottom" viewBox="0 0 42 22" aria-hidden="true"><path d="M0 12 2 6 7 9 14 5 13 10 20 9 22 0 28 4 37 12 41 21 37 19 31 13 29 14Z"/><path class="etb__facet" d="M22 0 28 4 37 12 41 21 37 17 27 9Z"/></svg>
+  <svg class="etb__icon" viewBox="0 0 33 33" aria-hidden="true"><g transform="translate(16.5 16.5) rotate(-45)"><path class="etb__blade" d="M0-21 3.6-16V6H-3.6V-16Z"/><path class="etb__shade" d="M0-21 3.6-16V6H0Z"/><path class="etb__hilt" d="M-7.5 6H7.5V10H2V16.5H3V21H-3V16.5H-2V10H-7.5Z"/></g><g transform="translate(16.5 16.5) rotate(45)"><path class="etb__blade" d="M0-21 3.6-16V6H-3.6V-16Z"/><path class="etb__shade" d="M0-21 3.6-16V6H0Z"/><path class="etb__hilt" d="M-7.5 6H7.5V10H2V16.5H3V21H-3V16.5H-2V10H-7.5Z"/></g></svg>
+  <span class="etb__label">End Turn</span>
+</button>
+
+<script>
+document.getElementById("end-turn").addEventListener("click", () => {
+  console.log("End turn"); // call your game's end-turn function here
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "cellWidth": 75,
+  "cellHeight": 101,
+  "frames": 6,
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "fps": 12,
+  "loop": false,
+  "kind": "fx",
+  "action": "burst"
+}

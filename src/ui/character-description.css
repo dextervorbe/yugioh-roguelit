@@ -1,0 +1,42 @@
+.character-description {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 4px 12px;
+  background: transparent;
+  color: #f6e7b0;
+  font-family: "Cormorant Garamond", Palatino, "Palatino Linotype", Georgia, serif;
+  font-weight: 500;
+  line-height: 1.22;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+}
+
+.character-description-body {
+  width: 100%;
+}
+
+.character-description p {
+  margin: 0 0 0.35em;
+}
+
+.character-description p:last-child {
+  margin-bottom: 0;
+}
+
+.character-description strong {
+  font-weight: 700;
+  color: #fff6cf;
+}
+
+.character-description::-webkit-scrollbar {
+  width: 6px;
+}
+
+.character-description::-webkit-scrollbar-thumb {
+  background: rgba(230, 195, 106, 0.7);
+  border-radius: 4px;
+}

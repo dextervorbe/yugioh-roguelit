@@ -1,0 +1,13 @@
+{
+  "cellWidth": 292,
+  "cellHeight": 151,
+  "frames": 4,
+  "pivot": [
+    0.5,
+    0.039735099337748346
+  ],
+  "fps": 6,
+  "loop": true,
+  "kind": "body",
+  "action": "idle"
+}

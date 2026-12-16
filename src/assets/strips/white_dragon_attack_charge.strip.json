@@ -1,0 +1,13 @@
+{
+  "cellWidth": 278,
+  "cellHeight": 178,
+  "frames": 1,
+  "pivot": [
+    0.5,
+    0.033707865168539325
+  ],
+  "fps": 4,
+  "loop": false,
+  "kind": "body",
+  "action": "attack_charge"
+}

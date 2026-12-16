@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YugiLite</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Fira+Sans:wght@700&family=Pixelify+Sans:wght@500;700&family=Roboto+Condensed:wght@400;500;600;700&family=Roboto+Slab:wght@800&family=Source+Sans+3:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>html,body{background:#07060f;height:100%;margin:0;overflow:hidden}#game{width:100%;height:100%}#game canvas{image-rendering:-webkit-optimize-contrast;image-rendering:crisp-edges;image-rendering:pixelated}</style>
+</head>
+<body>
+  <div id="game"></div>
+  <main class="title-screen" id="title-screen">
+    <div class="logo">
+      <svg class="wing" aria-hidden="true" viewBox="0 0 96 72"><path d="M2 4H72L92 34V66L70 58H44L36 46H30L20 32H16Z"/><path d="M16 18H76M30 32H84M44 46H90"/></svg>
+      <h1>YugiLite</h1>
+      <svg class="wing right" aria-hidden="true" viewBox="0 0 96 72"><path d="M2 4H72L92 34V66L70 58H44L36 46H30L20 32H16Z"/><path d="M16 18H76M30 32H84M44 46H90"/></svg>
+    </div>
+    <p class="tagline">A deck-building Yugioh roguelite</p>
+    <nav class="menu" aria-label="Main menu">
+      <button type="button" id="new-run"><i class="edge"></i><i class="frame"></i><i class="bevel"></i><i class="face"></i>New Run</button>
+      <button type="button" id="continue"><i class="edge"></i><i class="frame"></i><i class="bevel"></i><i class="face"></i>Continue</button>
+      <button type="button" id="duel-yugi"><i class="edge"></i><i class="frame"></i><i class="bevel"></i><i class="face"></i>Duel Yugi</button>
+    </nav>
+    <ul class="info">
+      <li><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="1"></rect><path d="M12 8l3 4-3 4-3-4z"></path></svg><span>Play cards to strike, shield and summon allies.</span></li>
+      <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"></path></svg><span>Your summons attack at the end of each turn.</span></li>
+      <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2L5 13h6l-1 9 9-12h-6z"></path></svg><span>Read enemy intents, climb the map, defeat the Storm Tyrant.</span></li>
+    </ul>
+  </main>
+  <div id="descriptions"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

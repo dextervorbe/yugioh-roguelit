@@ -1,0 +1,10 @@
+{
+  "cellWidth": 111,
+  "cellHeight": 150,
+  "frames": 2,
+  "pivot": [0.5, 0],
+  "fps": 8,
+  "loop": false,
+  "kind": "body",
+  "action": "hurt"
+}

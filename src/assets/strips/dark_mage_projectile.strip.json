@@ -1,0 +1,13 @@
+{
+  "cellWidth": 204,
+  "cellHeight": 86,
+  "frames": 6,
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "fps": 12,
+  "loop": false,
+  "kind": "fx",
+  "action": "projectile"
+}

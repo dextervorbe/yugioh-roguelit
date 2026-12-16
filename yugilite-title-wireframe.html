@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YugiLite</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;600;700&family=Roboto+Slab:wght@800&display=swap">
+<!--
+  TITLE SCREEN WIREFRAME. Reference frame: 1152 x 882, everything centered.
+  Restyle through the :root tokens; keep the structure, ids and spacing.
+  Vertical rhythm: 208 | logo 148 | 8 | tagline 48 | 80 | button 84 | 20 | button 84 | 48 | info 128 | 26
+-->
+<style>
+:root {
+  /* Every size is design px * --u, so the screen scales down as one piece. */
+  --u: min(1px, 100vw / 1152, 100vh / 882);
+  --bg: #efefef;
+  --ink: #1c1c1c;
+  --line: #3a3a3a;
+  --surface: #ffffff;
+  --button: #d4d4d4;
+  --button-hover: #bdbdbd;
+  --focus: #1d4ed8;
+  --font-logo: "Roboto Slab", serif;
+  --font-ui: "Roboto Condensed", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-ui); }
+.title-screen {
+  min-height: 100vh;
+  padding: calc(208 * var(--u)) 0 calc(26 * var(--u));
+  display: flex; flex-direction: column; align-items: center;
+  /* background: url("title-bg.png") center / cover no-repeat; */
+}
+.logo { width: calc(720 * var(--u)); height: calc(148 * var(--u)); display: flex; align-items: center; justify-content: space-between; }
+.logo h1 { margin: 0; font: 800 calc(124 * var(--u)) / 1 var(--font-logo); letter-spacing: -0.01em; white-space: nowrap; }
+.wing { width: calc(96 * var(--u)); fill: var(--surface); stroke: var(--line); stroke-width: 2; stroke-linejoin: round; }
+.wing path + path { fill: none; }
+.wing.right { transform: scaleX(-1); }
+.tagline {
+  margin: calc(8 * var(--u)) 0 0; width: calc(536 * var(--u)); height: calc(48 * var(--u));
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--line); background: var(--surface);
+  font-size: calc(27 * var(--u)); font-weight: 600; text-transform: uppercase; white-space: nowrap;
+}
+.menu { margin-top: calc(80 * var(--u)); display: flex; flex-direction: column; gap: calc(20 * var(--u)); }
+.menu button {
+  position: relative; width: calc(288 * var(--u)); height: calc(84 * var(--u)); padding: 0;
+  border: 2px solid var(--line); background: var(--button); color: inherit;
+  font: 700 calc(36 * var(--u)) / 1 var(--font-ui); letter-spacing: 0.03em; text-transform: uppercase; cursor: pointer;
+}
+.menu button::before, .menu button::after {
+  content: ""; position: absolute; top: 50%; width: calc(22 * var(--u)); aspect-ratio: 1;
+  border: 2px solid var(--line); background: var(--surface); transform: translate(-50%, -50%) rotate(45deg);
+}
+.menu button::before { left: 0; }
+.menu button::after { left: 100%; }
+.menu button:hover:not(:disabled) { background: var(--button-hover); }
+.menu button:active:not(:disabled) { translate: 0 2px; }
+.menu button:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.menu button:disabled { opacity: 0.45; cursor: not-allowed; }
+.info {
+  margin: calc(48 * var(--u)) 0 0; width: calc(712 * var(--u)); height: calc(128 * var(--u));
+  padding: 0 calc(24 * var(--u)); list-style: none;
+  display: flex; flex-direction: column; justify-content: center;
+  border: 2px solid var(--line); background: var(--surface);
+  font-size: calc(24 * var(--u)); font-weight: 500; white-space: nowrap;
+}
+.info li { display: flex; align-items: center; gap: calc(10 * var(--u)); height: calc(32 * var(--u)); }
+.info svg { flex: none; width: calc(24 * var(--u)); fill: none; stroke: var(--line); stroke-width: 2; stroke-linejoin: round; }
+
+/* Phones: stop scaling and reflow so text and buttons stay usable. */
+@media (max-width: 700px) {
+  :root { --u: 1px; }
+  .title-screen { padding: 64px 16px 24px; }
+  .logo { width: 100%; height: auto; justify-content: center; gap: 8px; }
+  .logo h1 { font-size: clamp(44px, 15vw, 88px); }
+  .wing { width: 13vw; }
+  .tagline { width: 100%; height: auto; padding: 10px; font-size: clamp(14px, 4.4vw, 27px); }
+  .menu { margin-top: 56px; }
+  .menu button { width: 264px; height: 72px; font-size: 30px; }
+  .info { width: 100%; height: auto; padding: 16px; gap: 10px; font-size: 18px; line-height: 1.3; white-space: normal; }
+  .info li { height: auto; align-items: flex-start; }
+}
+</style>
+</head>
+<body>
+<main class="title-screen">
+  <div class="logo">
+    <svg class="wing" aria-hidden="true" viewBox="0 0 96 72"><path d="M2 4H72L92 34V66L70 58H44L36 46H30L20 32H16Z"/><path d="M16 18H76M30 32H84M44 46H90"/></svg>
+    <h1>YugiLite</h1>
+    <svg class="wing right" aria-hidden="true" viewBox="0 0 96 72"><path d="M2 4H72L92 34V66L70 58H44L36 46H30L20 32H16Z"/><path d="M16 18H76M30 32H84M44 46H90"/></svg>
+  </div>
+  <p class="tagline">A deck-building Yugioh roguelite</p>
+
+  <nav class="menu" aria-label="Main menu">
+    <button type="button" id="new-run">New Run</button>
+    <button type="button" id="continue">Continue</button>
+  </nav>
+
+  <ul class="info">
+    <li><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="1"></rect><path d="M12 8l3 4-3 4-3-4z"></path></svg><span>Play cards to strike, shield and summon allies.</span></li>
+    <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"></path></svg><span>Your summons attack at the end of each turn.</span></li>
+    <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2L5 13h6l-1 9 9-12h-6z"></path></svg><span>Read enemy intents, climb the map, defeat the Storm Tyrant.</span></li>
+  </ul>
+</main>
+<script>
+  // TODO: point these at the real game.
+  const hasSave = true; // false disables Continue
+  const continueButton = document.getElementById("continue");
+  continueButton.disabled = !hasSave;
+  document.getElementById("new-run").addEventListener("click", () => console.log("new run"));
+  continueButton.addEventListener("click", () => console.log("continue"));
+</script>
+</body>
+</html>

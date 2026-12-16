@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health bar</title>
+<link rel="stylesheet" href="HealthBar.css">
+<style>
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; gap: 32px; align-items: center; justify-content: center; background: #0e0540; }
+</style>
+</head>
+<body>
+<!-- Copy from here -->
+<div class="hb" id="player-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="60" aria-valuenow="60" style="--hb-scale: 3">
+  <span class="hb__outline"></span>
+  <span class="hb__frame"></span>
+  <span class="hb__gap"></span>
+  <span class="hb__well"><span class="hb__trail"></span><span class="hb__fill"></span><span class="hb__glint"></span></span>
+  <span class="hb__value">60/60</span>
+</div>
+<!-- to here -->
+
+<div>
+  <button type="button" id="hit">Take 8 damage</button>
+  <button type="button" id="heal">Heal 8</button>
+</div>
+
+<script>
+// Copy this too: call it whenever health changes.
+function setHealth(bar, value, max) {
+  const current = Math.min(Math.max(value, 0), max);
+  const ratio = max > 0 ? current / max : 0;
+  // Keep a visible sliver at very low health: the pointed end would hide it.
+  bar.style.setProperty("--hb-fill", ratio > 0 ? Math.max(ratio, 0.07) : 0);
+  bar.dataset.low = ratio > 0 && ratio <= 0.25;
+  bar.setAttribute("aria-valuemax", max);
+  bar.setAttribute("aria-valuenow", current);
+  bar.setAttribute("aria-valuetext", `${current} of ${max}`);
+  bar.querySelector(".hb__value").textContent = `${current}/${max}`;
+  return current;
+}
+
+// Demo
+const bar = document.getElementById("player-health");
+let hp = 60;
+document.getElementById("hit").addEventListener("click", () => { hp = setHealth(bar, hp - 8, 60); });
+document.getElementById("heal").addEventListener("click", () => { hp = setHealth(bar, hp + 8, 60); });
+</script>
+</body>
+</html>

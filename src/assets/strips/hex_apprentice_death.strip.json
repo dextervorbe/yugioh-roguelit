@@ -1,0 +1,13 @@
+{
+  "cellWidth": 101,
+  "cellHeight": 102,
+  "frames": 4,
+  "pivot": [
+    0.5,
+    0.058823529411764705
+  ],
+  "fps": 8,
+  "loop": false,
+  "kind": "body",
+  "action": "death"
+}
