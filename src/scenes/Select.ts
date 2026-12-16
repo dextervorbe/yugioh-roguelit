@@ -33,11 +33,11 @@ const FRAMES: Record<string, FrameSpec> = {
     cutout: true, hover: 0xfff6d2,
   },
   kiba: {
-    key: 'duelist-frame-blue', url: blueFrameUrl, srcW: 614, srcH: 819,
-    window: { x: 217, y: 200, w: 180, h: 200 },
-    description: { x: 96, y: 586, w: 422, h: 92 },
-    name: { x: 307, y: 84 }, title: { x: 307, y: 486 },
-    statY: 538, statX: [190, 345, 506],
+    key: 'duelist-frame-blue', url: blueFrameUrl, srcW: 545, srcH: 819,
+    window: { x: 119, y: 123, w: 307, h: 304 },
+    description: { x: 72, y: 574, w: 400, h: 108 },
+    name: { x: 272, y: 61 }, title: { x: 272, y: 478 },
+    statY: 532, statX: [152, 316, 474],
     cutout: false, hover: 0xe7f6ff,
   },
 };
@@ -73,10 +73,9 @@ export class Select extends Phaser.Scene {
     const frameH = 648;
     const gap = 18;
     const top = 64;
-    const widths = G.content.characters.slice(0, 2).map((ch) => {
-      const spec = frameFor(ch.id);
-      return frameH * (spec.srcW / spec.srcH);
-    });
+    // Every card uses Yugi's frame box. The other frames share that 2:3 shape.
+    const frameW = frameH * (FRAMES.yugi.srcW / FRAMES.yugi.srcH);
+    const widths = G.content.characters.slice(0, 2).map(() => frameW);
     const total = widths.reduce((n, w) => n + w, 0) + gap;
     const left = (W - total) / 2;
     this.drawBanner(left + widths[0] * 0.08, 8, total - widths[0] * 0.16, 46);
@@ -131,13 +130,14 @@ export class Select extends Phaser.Scene {
 
   private drawCard(ch: CharacterDef, x: number, y: number, w: number, h: number, seed?: number) {
     const spec = frameFor(ch.id);
-    const scale = h / spec.srcH;
-    const at = (px: number, py: number) => ({ x: x + px * scale, y: y + py * scale });
+    const sx = w / spec.srcW;
+    const sy = h / spec.srcH;
+    const at = (px: number, py: number) => ({ x: x + px * sx, y: y + py * sy });
     const win = {
-      x: x + spec.window.x * scale,
-      y: y + spec.window.y * scale,
-      w: spec.window.w * scale,
-      h: spec.window.h * scale,
+      x: x + spec.window.x * sx,
+      y: y + spec.window.y * sy,
+      w: spec.window.w * sx,
+      h: spec.window.h * sy,
     };
     const cx = win.x + win.w / 2;
     const sigil = SIGIL[ch.art] ?? 0xc4b5fd;
@@ -185,10 +185,10 @@ export class Select extends Phaser.Scene {
       ch, x, y, w, h, frame, glow,
       parts: [well, frame, nameText, titleText, ...stats, ...(portrait ? [portrait] : [])],
       rect: {
-        x: x + spec.description.x * scale,
-        y: y + spec.description.y * scale,
-        w: spec.description.w * scale,
-        h: spec.description.h * scale,
+        x: x + spec.description.x * sx,
+        y: y + spec.description.y * sy,
+        w: spec.description.w * sx,
+        h: spec.description.h * sy,
       },
     });
 
