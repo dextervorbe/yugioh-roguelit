@@ -37,7 +37,7 @@ const FRAMES: Record<string, FrameSpec> = {
     window: { x: 217, y: 200, w: 180, h: 200 },
     description: { x: 96, y: 586, w: 422, h: 92 },
     name: { x: 307, y: 84 }, title: { x: 307, y: 486 },
-    statY: 538, statX: [190, 345, 478],
+    statY: 538, statX: [190, 345, 506],
     cutout: false, hover: 0xe7f6ff,
   },
 };
@@ -88,6 +88,8 @@ export class Select extends Phaser.Scene {
       x += widths[i] + gap;
     });
     this.layoutDescriptions();
+    // The camera is centered after create returns, so the first pass is short of the panels.
+    this.events.once(Phaser.Scenes.Events.CREATE, this.layoutDescriptions);
     this.scale.on('resize', this.layoutDescriptions, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.layoutDescriptions, this);
