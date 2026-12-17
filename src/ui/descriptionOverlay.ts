@@ -11,6 +11,16 @@ export interface DescriptionSlot {
 type Listener = (slots: DescriptionSlot[]) => void;
 let listener: Listener | null = null;
 let current: DescriptionSlot[] = [];
+/** A click on the description panel, as opposed to a scroll. */
+let onPick: (() => void) | null = null;
+
+export function setDescriptionPick(fn: (() => void) | null) {
+  onPick = fn;
+}
+
+export function pickDescription() {
+  onPick?.();
+}
 
 export function setDescriptionSlots(slots: DescriptionSlot[]) {
   current = slots;

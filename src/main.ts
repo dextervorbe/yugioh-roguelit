@@ -11,6 +11,7 @@ import { Menu } from './scenes/Menu';
 import { Select } from './scenes/Select';
 import { frameScene, refreshTextQuality, syncGameToWindow, W, H } from './ui';
 import './title-screen.css';
+import './select-screen.css';
 
 const descriptions = document.getElementById('descriptions');
 if (descriptions) createRoot(descriptions).render(createElement(CharacterDescriptionLayer));
@@ -24,6 +25,7 @@ async function fontsReady() {
         await document.fonts.load('600 18px "Source Sans 3"');
         await document.fonts.load('700 24px "Fira Sans"');
         await document.fonts.load('700 16px "Fira Sans"');
+        await document.fonts.load('800 20px "Roboto Slab"');
       })(),
       new Promise((resolve) => window.setTimeout(resolve, 2500)),
     ]);

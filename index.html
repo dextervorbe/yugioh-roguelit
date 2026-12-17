@@ -29,6 +29,63 @@
       <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2L5 13h6l-1 9 9-12h-6z"></path></svg><span>Read enemy intents, climb the map, defeat the Storm Tyrant.</span></li>
     </ul>
   </main>
+  <main class="select-screen" id="select-screen">
+    <header class="select-top">
+      <h1>Choose your duelist</h1>
+      <p class="select-hint">Left and right switch duelists. Enter locks in.</p>
+      <button type="button" id="select-back">Back</button>
+    </header>
+    <div class="select-stage">
+      <section class="select-portrait" aria-label="Portrait">
+        <img id="select-portrait" alt="" />
+        <div class="select-portrait-plaque">
+          <div id="select-portrait-name"></div>
+          <div id="select-portrait-title"></div>
+        </div>
+      </section>
+      <section class="select-panel" aria-label="Duelist details">
+        <header class="select-heading">
+          <h2 id="select-name"></h2>
+          <p id="select-title"></p>
+        </header>
+        <div class="select-stats">
+          <div class="select-stat">
+            <div class="select-stat-label"><span>Life points</span><span id="select-hp"></span></div>
+            <div class="select-hp-bar" aria-hidden="true"><i></i></div>
+          </div>
+          <div class="select-stat">
+            <div class="select-stat-label"><span>Energy</span><span id="select-energy"></span></div>
+            <div id="select-pips" class="select-pips"></div>
+          </div>
+        </div>
+        <div class="select-deck">
+          <div class="select-deck-head">
+            <span>Starter deck</span>
+            <strong id="select-deck-name"></strong>
+          </div>
+          <ul id="select-deck-cards"></ul>
+        </div>
+        <div id="select-lore" class="select-lore"></div>
+        <button type="button" class="select-lock" id="select-lock">Lock in</button>
+      </section>
+    </div>
+    <div class="select-roster" id="select-roster" aria-label="Roster"></div>
+    <div class="select-modal" id="select-modal" hidden>
+      <div class="select-modal-card" role="dialog" aria-modal="true" aria-labelledby="select-modal-title">
+        <h2 id="select-modal-title">Confirm duelist</h2>
+        <dl>
+          <div><dt>Duelist</dt><dd id="select-modal-name"></dd></div>
+          <div><dt>Deck</dt><dd id="select-modal-deck"></dd></div>
+          <div><dt>Life points</dt><dd id="select-modal-hp"></dd></div>
+          <div><dt>Energy</dt><dd id="select-modal-energy"></dd></div>
+        </dl>
+        <div class="select-modal-actions">
+          <button type="button" id="select-cancel">Cancel</button>
+          <button type="button" id="select-start">Start run</button>
+        </div>
+      </div>
+    </div>
+  </main>
   <div id="descriptions"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
