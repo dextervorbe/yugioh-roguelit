@@ -9,8 +9,7 @@ export const startNodes = (m: ActMap) => m.nodes.map((n, i) => (n.row === 0 ? i 
 /**
  * Layered DAG: `paths` random walks climb row by row, each step moving -1/0/+1 columns. A step that would
  * cross an existing edge between the same two rows is rejected, so paths never visually intersect.
- * Row 0 = duel, middle row = treasure, last row = rest, no elite/rest before row 5,
- * and elite/rest/shop never follow the same type on an edge.
+ * Room types come from `assignTypes`.
  */
 export function generateMap(rng: Rng, rows = 15, cols = 7, paths = 6): ActMap {
   const grid = new Map<string, number>();
@@ -51,29 +50,87 @@ export function generateMap(rng: Rng, rows = 15, cols = 7, paths = 6): ActMap {
   return m;
 }
 
-const WEIGHTED: NodeType[] = ['duel', 'event', 'elite', 'rest', 'shop'];
-const WEIGHTS = [45, 22, 16, 12, 5];
+/** Roughly Slay the Spire's Act 1 mix. */
+const WEIGHTED: NodeType[] = ['duel', 'event', 'rest', 'elite', 'shop'];
+const WEIGHTS = [50, 20, 12, 10, 8];
+/** Rows 0..EARLY_ROWS-1 never hold an elite or a rest. */
+const EARLY_ROWS = 4;
+/** Longest run of duels and elites a route may have before one becomes an event. */
+const MAX_FIGHTS_IN_A_ROW = 4;
 const special = (t: NodeType) => t === 'elite' || t === 'rest' || t === 'shop';
+const isFight = (t: NodeType) => t === 'duel' || t === 'elite';
 
+/**
+ * Rolls room types, then repairs routes. Fixed rows: row 0 duel, the treasure row, and the rest row before the boss.
+ * Rolled rooms follow the placement rules in `allowed`. Afterwards every start-to-boss route is guaranteed a
+ * mid-act rest and shop (the pre-boss rest row doesn't count), and no route has more than 4 fights in a row.
+ */
 function assignTypes(m: ActMap, rng: Rng) {
-  const parents = new Map<number, number[]>();
-  m.nodes.forEach((n, i) => n.next.forEach((x) => { if (!parents.has(x)) parents.set(x, []); parents.get(x)!.push(i); }));
+  const parents: number[][] = m.nodes.map(() => []);
+  m.nodes.forEach((n, i) => n.next.forEach((x) => parents[x].push(i)));
   const treasureRow = Math.floor(m.rows / 2) + 1;
+  const restRow = m.rows - 1;
+  const fixed = (i: number) => { const r = m.nodes[i].row; return r === 0 || r === treasureRow || r >= restRow; };
   const order = m.nodes.map((_, i) => i).sort((a, b) => m.nodes[a].row - m.nodes[b].row);
-  for (const idx of order) {
-    const n = m.nodes[idx];
-    if (n.type === 'boss') continue;
-    if (n.row === 0) { n.type = 'duel'; continue; }
-    if (n.row === treasureRow) { n.type = 'treasure'; continue; }
-    if (n.row === m.rows - 1) { n.type = 'rest'; continue; }
-    const pTypes = (parents.get(idx) ?? []).map((p) => m.nodes[p].type);
-    for (let attempt = 0; attempt < 20; attempt++) {
-      const t = WEIGHTED[rng.weightedIndex(WEIGHTS)];
-      if ((t === 'elite' || t === 'rest') && n.row < 5) continue;
-      if (special(t) && pTypes.includes(t)) continue;
-      if (t === 'rest' && n.row === m.rows - 2) continue;
-      n.type = t;
-      break;
+  const assigned = new Set<number>();
+
+  const allowed = (i: number, t: NodeType, siblingsMayMatch = false): boolean => {
+    const n = m.nodes[i];
+    if (fixed(i)) return false;
+    if ((t === 'elite' || t === 'rest') && n.row < EARLY_ROWS) return false;
+    if (t === 'shop' && Math.abs(n.row - treasureRow) === 1) return false;
+    if (special(t) && (parents[i].some((p) => m.nodes[p].type === t) || n.next.some((c) => m.nodes[c].type === t))) return false;
+    if (!siblingsMayMatch) {
+      for (const p of parents[i]) for (const s of m.nodes[p].next) if (s !== i && assigned.has(s) && m.nodes[s].type === t) return false;
     }
+    return true;
+  };
+  const roll = (i: number, siblingsMayMatch: boolean): NodeType | null => {
+    const ok = WEIGHTED.map((t) => allowed(i, t, siblingsMayMatch));
+    if (!ok.some(Boolean)) return null;
+    return WEIGHTED[rng.weightedIndex(WEIGHTS.map((w, k) => (ok[k] ? w : 0)))];
+  };
+
+  for (const n of m.nodes) {
+    if (n.row === 0) n.type = 'duel';
+    else if (n.row === treasureRow) n.type = 'treasure';
+    else if (n.row === restRow) n.type = 'rest';
+  }
+  for (const i of order) {
+    if (!fixed(i)) m.nodes[i].type = roll(i, false) ?? roll(i, true) ?? 'duel';
+    assigned.add(i);
+  }
+
+  for (const want of ['rest', 'shop'] as const) {
+    const counts = (i: number) => m.nodes[i].type === want && m.nodes[i].row < restRow;
+    for (let guard = 0; guard < m.nodes.length; guard++) {
+      // Routes that never pass the wanted room: `into` counts them from any start to a node, `out` from a node to the boss.
+      const into = m.nodes.map(() => 0), out = m.nodes.map(() => 0);
+      for (const i of order) into[i] = counts(i) ? 0 : (m.nodes[i].row === 0 ? 1 : parents[i].reduce((s, p) => s + into[p], 0));
+      for (const i of [...order].reverse()) out[i] = counts(i) ? 0 : (i === m.bossIndex ? 1 : m.nodes[i].next.reduce((s, c) => s + out[c], 0));
+      if (into[m.bossIndex] === 0) break;
+      // Prefer converting a duel. Fall back to an event, then an elite, only when no duel on a broken route can legally change.
+      let best = -1;
+      search: for (const from of ['duel', 'event', 'elite'] as NodeType[]) {
+        for (const relaxed of [false, true]) {
+          for (const i of order) {
+            if (m.nodes[i].type !== from || !allowed(i, want, relaxed)) continue;
+            if (best < 0 || into[i] * out[i] > into[best] * out[best]) best = i;
+          }
+          if (best >= 0 && into[best] * out[best] > 0) break search;
+          best = -1;
+        }
+      }
+      if (best < 0) break;
+      m.nodes[best].type = want;
+    }
+  }
+
+  const run = m.nodes.map(() => 0);
+  for (const i of order) {
+    const n = m.nodes[i];
+    if (!isFight(n.type) || i === m.bossIndex) continue;
+    run[i] = 1 + Math.max(0, ...parents[i].map((p) => run[p]));
+    if (run[i] > MAX_FIGHTS_IN_A_ROW) { n.type = 'event'; run[i] = 0; }
   }
 }

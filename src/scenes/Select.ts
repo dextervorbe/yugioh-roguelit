@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { CharacterDescription } from '../core/defs';
 import { PORTRAITS } from '../art';
+import { cardArts } from '../cards';
 import { G, newRun, route } from '../state';
 
 const IDS = ['yugi', 'kiba'] as const;
@@ -15,6 +16,21 @@ export class Select extends Phaser.Scene {
   private readonly onLock = () => this.modal(true);
   private readonly onCancel = () => this.modal(false);
   private readonly onStart = () => this.start();
+  private readonly onView = () => this.cards(true);
+  private readonly onCloseCards = () => this.cards(false);
+  private readonly onCloseZoom = () => this.zoom(null);
+  private readonly onPickCard = (e: Event) => {
+    const tile = (e.target as HTMLElement).closest<HTMLElement>('.select-card');
+    if (tile?.dataset.id) this.zoom(tile.dataset.id);
+  };
+  private readonly onTileKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const tile = (e.target as HTMLElement).closest<HTMLElement>('.select-card');
+    if (!tile?.dataset.id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.zoom(tile.dataset.id);
+  };
   private readonly onRoster = (e: Event) => {
     const btn = (e.target as HTMLElement).closest('button');
     if (!btn) return;
@@ -36,7 +52,11 @@ export class Select extends Phaser.Scene {
     const lock = document.getElementById('select-lock');
     const cancel = document.getElementById('select-cancel');
     const start = document.getElementById('select-start');
-    if (!root || !roster || !back || !lock || !cancel || !start) return;
+    const view = document.getElementById('select-view');
+    const closeCards = document.getElementById('select-cards-close');
+    const grid = document.getElementById('select-cards-grid');
+    const zoom = document.getElementById('select-zoom');
+    if (!root || !roster || !back || !lock || !cancel || !start || !view || !closeCards || !grid || !zoom) return;
 
     roster.replaceChildren();
     IDS.forEach((id, i) => {
@@ -59,7 +79,13 @@ export class Select extends Phaser.Scene {
 
     root.classList.add('is-open');
     this.modal(false);
+    this.cards(false);
     this.render();
+    view.addEventListener('click', this.onView);
+    closeCards.addEventListener('click', this.onCloseCards);
+    grid.addEventListener('click', this.onPickCard);
+    grid.addEventListener('keydown', this.onTileKey);
+    zoom.addEventListener('click', this.onCloseZoom);
     roster.addEventListener('click', this.onRoster);
     back.addEventListener('click', this.onBack);
     lock.addEventListener('click', this.onLock);
@@ -69,6 +95,12 @@ export class Select extends Phaser.Scene {
     this.events.once('shutdown', () => {
       root.classList.remove('is-open');
       this.modal(false);
+      this.cards(false);
+      view.removeEventListener('click', this.onView);
+      closeCards.removeEventListener('click', this.onCloseCards);
+      grid.removeEventListener('click', this.onPickCard);
+      grid.removeEventListener('keydown', this.onTileKey);
+      zoom.removeEventListener('click', this.onCloseZoom);
       roster.removeEventListener('click', this.onRoster);
       back.removeEventListener('click', this.onBack);
       lock.removeEventListener('click', this.onLock);
@@ -135,12 +167,91 @@ export class Select extends Phaser.Scene {
     el.hidden = !open;
   }
 
+  /** Every card tied to this duelist: the starter deck first, then cards only found on the path. */
+  private cards(open: boolean) {
+    const el = document.getElementById('select-cards');
+    if (!el) return;
+    el.hidden = !open;
+    this.zoom(null);
+    if (!open) return;
+    const ch = this.character();
+    text('select-cards-title', `${ch.name}'s cards`);
+    const grid = document.getElementById('select-cards-grid');
+    if (!grid) return;
+    grid.replaceChildren();
+    const starter = new Map<string, number>();
+    for (const id of ch.starterDeck) starter.set(id, (starter.get(id) ?? 0) + 1);
+    const ids = [...starter.keys(), ...(ch.rewardCards ?? []).filter((id) => !starter.has(id))];
+    for (const id of ids) {
+      const def = G.content.card(id);
+      const tile = document.createElement('article');
+      tile.className = 'select-card';
+      tile.dataset.id = id;
+      tile.tabIndex = 0;
+      tile.setAttribute('role', 'button');
+      tile.setAttribute('aria-label', `View ${def.name}`);
+      const art = document.createElement('div');
+      art.className = 'select-card-art';
+      const url = cardArts[`./assets/cards/${id}.jpg`];
+      if (url) art.style.backgroundImage = `url("${url}")`;
+      const cost = document.createElement('span');
+      cost.className = 'select-card-cost';
+      cost.textContent = String(def.cost);
+      const tag = document.createElement('span');
+      tag.className = 'select-card-tag';
+      tag.textContent = this.cardTag(id);
+      art.append(cost, tag);
+      const body = document.createElement('div');
+      body.className = 'select-card-body';
+      const name = document.createElement('strong');
+      name.textContent = def.name;
+      const type = document.createElement('span');
+      type.className = 'select-card-type';
+      type.textContent = typeLabel(def.type);
+      const desc = document.createElement('p');
+      desc.textContent = def.text;
+      body.append(name, type, desc);
+      tile.append(art, body);
+      grid.append(tile);
+    }
+  }
+
+  private cardTag(id: string): string {
+    const n = this.character().starterDeck.filter((c) => c === id).length;
+    return n ? `Starter ×${n}` : 'Found in run';
+  }
+
+  /** The full card, large. Pass null to close it. */
+  private zoom(id: string | null) {
+    const el = document.getElementById('select-zoom');
+    if (!el) return;
+    el.hidden = !id;
+    if (!id) return;
+    const def = G.content.card(id);
+    const art = document.getElementById('select-zoom-art');
+    const url = cardArts[`./assets/cards/${id}.jpg`];
+    if (art) art.style.backgroundImage = url ? `url("${url}")` : '';
+    text('select-zoom-cost', String(def.cost));
+    text('select-zoom-name', def.name);
+    text('select-zoom-type', typeLabel(def.type));
+    text('select-zoom-tag', this.cardTag(id));
+    text('select-zoom-text', def.text);
+  }
+
   private start() {
     newRun(this.seed, this.character().id);
     route(this);
   }
 
   private key(e: KeyboardEvent) {
+    if (document.getElementById('select-zoom')?.hidden === false) {
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.zoom(null); }
+      return;
+    }
+    if (document.getElementById('select-cards')?.hidden === false) {
+      if (e.key === 'Escape') this.cards(false);
+      return;
+    }
     const open = document.getElementById('select-modal')?.hidden === false;
     if (e.key === 'Escape') {
       if (open) this.modal(false);
@@ -161,6 +272,10 @@ export class Select extends Phaser.Scene {
       this.render();
     }
   }
+}
+
+function typeLabel(type: string): string {
+  return type === 'mage' ? 'Mage' : type === 'summon' ? 'Monster' : type === 'trap' ? 'Trap' : type === 'power' ? 'Power' : 'Spell';
 }
 
 function text(id: string, value: string) {

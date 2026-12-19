@@ -22,6 +22,8 @@ for (const [path, url] of Object.entries(pngs)) {
 /** Per strip-set display settings. */
 export const SETS: Record<string, { scale: number; anims: Record<string, string> }> = {
   white_dragon: { scale: 1.42, anims: { idle: 'idle', summon: 'land', attack: 'attack_charge', cast: 'roar', hurt: 'hurt', death: 'death' } },
+  azure_eyes: { scale: 1.05, anims: { idle: 'idle', summon: 'land', attack: 'attack', cast: 'cast' } },
+  ultimate_dragon: { scale: 1.1, anims: { idle: 'idle', summon: 'land', attack: 'attack', cast: 'attack', hurt: 'hurt', death: 'death' } },
   hex_apprentice: { scale: 1.35, anims: { idle: 'idle', attack: 'attack', cast: 'cast', hurt: 'hurt', death: 'death' } },
   magician_girl: { scale: 1.2, anims: { idle: 'idle', summon: 'cast', attack: 'cast', cast: 'cast', hurt: 'hurt', death: 'death' } },
   maiden: { scale: 1.2, anims: { idle: 'idle', summon: 'win', attack: 'cast', cast: 'cast', hurt: 'hurt', death: 'death' } },
@@ -34,11 +36,11 @@ export const SETS: Record<string, { scale: number; anims: Record<string, string>
 /** True when a strip set (e.g. 'dark_mage') was bundled in this build. */
 export const hasSet = (set: string) => !!STRIPS[`${set}_idle`];
 /** Original procedural stand-in for each strip set (used by builds without the placeholder strips). */
-export const SET_FALLBACK: Record<string, string> = { dark_mage: 'summoner', white_dragon: 'wyrm', fuzzling: 'familiar', hex_apprentice: 'apprentice', magician_girl: 'apprentice', maiden: 'apprentice', yugi: 'summoner', kiba: 'apprentice' };
+export const SET_FALLBACK: Record<string, string> = { dark_mage: 'summoner', white_dragon: 'wyrm', azure_eyes: 'wyrm', ultimate_dragon: 'wyrm', fuzzling: 'familiar', hex_apprentice: 'apprentice', magician_girl: 'apprentice', maiden: 'apprentice', yugi: 'summoner', kiba: 'apprentice' };
 
 /** Texture key with original-art fallbacks for builds without the placeholder strips. */
 const FALLBACK: Record<string, string> = {
-  dark_mage_idle: 'cr_summoner', white_dragon_idle: 'cr_wyrm', fuzzling_idle: 'cr_familiar', hex_apprentice_idle: 'cr_apprentice', magician_girl_idle: 'cr_apprentice', maiden_idle: 'cr_apprentice', hex_apprentice_burst: 'fx_bolt',
+  dark_mage_idle: 'cr_summoner', white_dragon_idle: 'cr_wyrm', azure_eyes_idle: 'cr_wyrm', ultimate_dragon_idle: 'cr_wyrm', fuzzling_idle: 'cr_familiar', hex_apprentice_idle: 'cr_apprentice', magician_girl_idle: 'cr_apprentice', maiden_idle: 'cr_apprentice', hex_apprentice_burst: 'fx_bolt',
   dark_mage_summon_circle: 'fx_circle', dark_mage_projectile: 'fx_bolt', white_dragon_projectile: 'fx_bolt',
 };
 export const tex = (scene: Phaser.Scene, key: string) => (scene.textures.exists(key) ? key : FALLBACK[key] ?? key);
@@ -86,6 +88,14 @@ const eye = (g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, co
 };
 
 export const CREATURES: Record<string, Creature> = {
+  sheep: { w: 110, h: 90, draw: (g) => {
+    g.fillStyle(0x2b2433, 1).fillRect(28, 62, 8, 26).fillRect(48, 64, 8, 24).fillRect(66, 64, 8, 24).fillRect(82, 62, 8, 26);
+    g.fillStyle(0xf3efe6, 1);
+    for (const [x, y, r] of [[34, 44, 18], [54, 36, 20], [74, 42, 19], [44, 58, 17], [66, 58, 18], [86, 52, 14]]) g.fillCircle(x, y, r);
+    g.fillStyle(0x2b2433, 1).fillEllipse(18, 46, 26, 30);
+    g.fillStyle(0xf3efe6, 1).fillCircle(20, 30, 8);
+    eye(g, 13, 44, 3, 0xffffff, 0x111111);
+  } },
   wisp: { w: 90, h: 100, draw: (g) => {
     g.fillStyle(0x58e6ff, 0.18).fillCircle(45, 50, 42);
     g.fillStyle(0x58e6ff, 0.35).fillCircle(45, 50, 32);

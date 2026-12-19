@@ -1,13 +1,14 @@
 import { Combat } from '../src/core/combat';
-import { kwList } from '../src/core/defs';
+import { KW, kwList } from '../src/core/defs';
 import { defaultContent, Content } from '../src/core/content';
 import { generateMap, startNodes } from '../src/core/map';
 import { Rng } from '../src/core/rng';
 import { Run, characterArt } from '../src/core/run';
+import { addTestFixtures } from './fixtures';
 
 let pass = 0, fail = 0;
 const check = (ok: boolean, name: string) => { if (ok) pass++; else { fail++; console.log('FAIL: ' + name); } };
-const lib = defaultContent();
+const lib = addTestFixtures(defaultContent());
 check(lib.validate().length === 0, 'content validates ' + lib.validate().join(';'));
 
 // RNG
@@ -22,6 +23,7 @@ check(lib.validate().length === 0, 'content validates ' + lib.validate().join(';
 }
 
 // Map
+const mapStats = { forks: 0, sameForks: 0, types: {} as Record<string, number>, why: {} as Record<string, number> };
 for (let seed = 1; seed <= 300; seed++) {
   const m = generateMap(new Rng(seed));
   const seen = new Set(startNodes(m)); const stack = [...seen];
@@ -30,9 +32,36 @@ for (let seed = 1; seed <= 300; seed++) {
   check(m.nodes.filter((n) => n.type !== 'boss').every((n) => n.next.length > 0), `map ${seed} no dead ends`);
   check(m.nodes.every((n) => n.next.every((x) => m.nodes[x].row === n.row + 1)), `map ${seed} rows`);
   check(startNodes(m).length >= 2, `map ${seed} starts`);
-  check(m.nodes.filter((n) => n.row < 5).every((n) => n.type !== 'elite' && n.type !== 'rest'), `map ${seed} early`);
+  check(m.nodes.filter((n) => n.row < 4).every((n) => n.type !== 'elite' && n.type !== 'rest'), `map ${seed} early`);
+  check(m.nodes.filter((n) => n.row === 0).every((n) => n.type === 'duel'), `map ${seed} first floor is a duel`);
+  const treasureRow = Math.floor(m.rows / 2) + 1;
+  check(m.nodes.every((n) => n.type !== 'shop' || Math.abs(n.row - treasureRow) > 1), `map ${seed} no shop beside treasure`);
+  check(m.nodes.every((n) => !['elite', 'rest', 'shop'].includes(n.type) || n.next.every((x) => m.nodes[x].type !== n.type)), `map ${seed} no special twice in a row`);
+  for (const n of m.nodes) {
+    mapStats.forks += n.next.length > 1 ? 1 : 0;
+    const kids = n.next.map((x) => m.nodes[x].type);
+    mapStats.sameForks += n.next.length > 1 && new Set(kids).size < kids.length && n.row + 1 !== treasureRow && n.row + 1 < m.rows - 1 ? 1 : 0;
+    if (n.type !== 'boss') mapStats.types[n.type] = (mapStats.types[n.type] ?? 0) + 1;
+  }
+  // Walk every route: it must pass a rest and a shop before the pre-boss rest row, and never 5 fights in a row.
+  let routesOk = true;
+  const walk = (i: number, rest: boolean, shop: boolean, fights: number) => {
+    const n = m.nodes[i];
+    if (i === m.bossIndex) { if (!rest || !shop) { routesOk = false; mapStats.why[!rest ? 'rest' : 'shop'] = (mapStats.why[!rest ? 'rest' : 'shop'] ?? 0) + 1; } return; }
+    const f = n.type === 'duel' || n.type === 'elite' ? fights + 1 : 0;
+    if (f > 4) { routesOk = false; mapStats.why.fights = (mapStats.why.fights ?? 0) + 1; }
+    const mid = n.row < m.rows - 1;
+    for (const x of n.next) if (routesOk) walk(x, rest || (mid && n.type === 'rest'), shop || (mid && n.type === 'shop'), f);
+  };
+  for (const s of startNodes(m)) walk(s, false, false, 0);
+  check(routesOk, `map ${seed} every route has a rest and a shop and at most 4 fights in a row`);
   const edges = m.nodes.flatMap((n) => n.next.filter((x) => x !== m.bossIndex).map((x) => [n.row, n.col, m.nodes[x].col]));
   check(!edges.some((e1) => edges.some((e2) => e1[0] === e2[0] && (e1[1] - e2[1]) * (e1[2] - e2[2]) < 0)), `map ${seed} no crossings`);
+}
+{
+  const total = Object.values(mapStats.types).reduce((a, b) => a + b, 0);
+  console.log('map mix: ' + Object.entries(mapStats.types).map(([t, n]) => `${t} ${(100 * n / total).toFixed(1)}%`).join(', ')
+    + ` | forks with a repeated type: ${mapStats.sameForks}/${mapStats.forks} | route misses: ${JSON.stringify(mapStats.why)}`);
 }
 {
   const normal = lib.encounters.filter((e) => e.tier === 'normal');
@@ -77,17 +106,36 @@ const rep = (id: string, n = 10) => Array(n).fill(id);
   check(c.s.enemies[0].health === 14, 'a Mage summon still reaches flying enemies');
   c = fight(rep('summon_sentinel'), 'hollow_imp'); c.play(0); c.endTurn();
   check(c.s.hp === 50 && c.s.units[0]!.health === 4, 'guard intercepts');
-  c = fight(rep('summon_wisp'), 'grave_knight'); c.play(0); c.play(0); c.play(0); c.endTurn(); c.s.energy = 3;
+  c = fight(['summon_sentinel', 'summon_wisp', 'summon_fuzzling', 'summon_drake', 'summon_familiar'], 'grave_knight');
+  c.s.energy = 10;
+  c.s.units[0] = { uid: 80, unitId: 'rune_sentinel', attack: 2, health: 10, maxHealth: 10, keywords: 0, block: 0 };
+  c.s.units[1] = { uid: 81, unitId: 'sigil_wisp', attack: 2, health: 10, maxHealth: 10, keywords: 0, block: 0 };
+  c.s.units[2] = { uid: 82, unitId: 'fuzzling', attack: 2, health: 10, maxHealth: 10, keywords: 0, block: 0 };
+  c.s.hand = [{ uid: 83, cardId: 'summon_drake' }, { uid: 84, cardId: 'summon_wisp' }];
   const keptUids = c.s.units.map((u) => u?.uid);
-  check(c.s.units.every((u) => u) && c.canPlay(0) === 'needsReplace' && c.play(0) === 'needsReplace' && c.s.energy === 3 && c.s.units.every((u, i) => u?.uid === keptUids[i]), 'a full field waits for you to choose who leaves');
-  check(c.play(0, -1, 1) === 'ok' && c.s.units[1]?.unitId === 'sigil_wisp' && c.s.units[1]?.uid !== keptUids[1] && c.s.units[0]?.uid === keptUids[0] && c.s.units[2]?.uid === keptUids[2], 'the chosen summon is replaced and the other two stay');
+  check(c.canPlay(1) === 'duplicate' && c.play(1) === 'duplicate' && c.s.units[1]?.uid === 81, 'a second copy of the same summon cannot join the field');
+  check(c.s.units.every((u) => u) && c.canPlay(0) === 'needsReplace' && c.play(0) === 'needsReplace' && c.s.energy === 10 && c.s.units.every((u, i) => u?.uid === keptUids[i]), 'a full field waits for you to choose who leaves');
+  check(c.play(0, -1, 1) === 'ok' && c.s.units[1]?.unitId === 'ember_drake' && c.s.units[1]?.uid !== keptUids[1] && c.s.units[0]?.uid === keptUids[0] && c.s.units[2]?.uid === keptUids[2], 'the chosen summon is replaced and the other two stay');
   c = fight(rep('summon_wyrm'), 'hollow_imp', 'hollow_imp'); c.s.enemies[0].health = 1; c.play(0); c.endTurn();
   check(c.s.enemies[0].health === 0 && c.s.enemies[1].health === 19, 'pierce overflow');
   c = fight(rep('summon_familiar'), 'grave_knight'); c.play(0); c.endTurn();
   check(c.s.enemies[0].health === 58, 'echo twice');
   c = fight(rep('ward'), 'shade_archer'); c.endTurn();
-  check(c.s.enemies[0].charged && c.intentDamage(c.s.enemies[0]) === 14, 'charge preview');
-  c.endTurn(); check(c.s.hp === 36, 'charged hit 14');
+  const charged = c.intentDamage(c.s.enemies[0]);
+  check(c.s.enemies[0].charged && charged >= 16 && charged <= 24, 'charge preview');
+  c.endTurn(); check(c.s.hp === 50 - charged, 'a charged hunter hits for the shown damage');
+  const hunt = fight(['strike'], 'shade_archer');
+  hunt.s.units[0] = { uid: 70, unitId: 'sigil_wisp', attack: 5, health: 10, maxHealth: 10, keywords: 0, block: 0 };
+  hunt.s.units[1] = { uid: 71, unitId: 'maiden', attack: 2, health: 8, maxHealth: 8, keywords: 0, block: 0 };
+  hunt.s.enemies[0].charged = false;
+  hunt.s.enemies[0].intent = { kind: 'hunt', amount: 9 };
+  hunt.endTurn();
+  check(hunt.s.units[0]!.health === 1 && hunt.s.units[1]!.health === 8 && hunt.s.hp === 50, 'a hunter hits the highest-attack summon');
+  const sweep = fight(['strike'], 'cinder_hound');
+  sweep.s.units[0] = { uid: 72, unitId: 'rune_sentinel', attack: 2, health: 10, maxHealth: 10, keywords: 8, block: 0 };
+  sweep.s.enemies[0].intent = { kind: 'sweep', amount: 5 };
+  sweep.endTurn();
+  check(sweep.s.hp === 45 && sweep.s.units[0]!.health === 5, 'a sweeper hits you and every summon, and a guard does not take your hit');
   c = fight(rep('dark_bolt'), 'shade_archer'); c.s.enemies[0].health = 5; c.play(0, 0);
   check(c.s.phase === 'won' && c.play(0, 0) === 'notPlayerTurn', 'win');
 }
@@ -104,6 +152,7 @@ function settleChoice(c: Combat) {
 
 function autoplay(run: Run, policySeed: number): string {
   const p = new Rng(policySeed); const log: string[] = [];
+  let botTurn = -1, botPlays = 0;
   for (let step = 0; step < 6000; step++) {
     const s = run.s;
     switch (s.phase) {
@@ -111,7 +160,9 @@ function autoplay(run: Run, policySeed: number): string {
       case 'map': { const o = run.reachable(); if (!o.length) throw new Error('stuck'); run.enter(p.pick(o)); log.push('N' + s.current); break; }
       case 'combat': {
         const c = run.combat!; let played = false;
-        for (let i = 0; i < c.s.hand.length; i++) {
+        // A 0-cost draw card can redraw itself forever once the whole deck is in hand, so the bot gives up on the turn.
+        if (c.s.turn !== botTurn) { botTurn = c.s.turn; botPlays = 0; }
+        if (++botPlays <= 40) for (let i = 0; i < c.s.hand.length; i++) {
           if (c.canPlay(i) !== 'ok') continue;
           if (c.play(i, c.s.enemies.findIndex((e) => e.health > 0)) === 'ok') {
             settleChoice(c);
@@ -138,12 +189,12 @@ function autoplay(run: Run, policySeed: number): string {
   const kibaStart = ['maiden', 'blue_eyes', 'dragon_shrine', 'white_stone', 'scale_guard'];
   check(w.s.maxHp === 75 && w.s.deck.length === 10 && kibaStart.every((id) => w.s.deck.filter((c) => c === id).length === 2) && !w.s.deck.includes('frost_breath') && !w.s.deck.includes('burst_stream') && !w.s.deck.includes('azure_eyes') && !w.s.deck.includes('claw'), 'kiba starts with two copies of five cards and 75 HP');
   const y = Run.create(lib, 5, 'yugi');
-  const yugiStart = ['eternal_soul', 'magic_cylinder', 'magicians_navigation', 'dark_magical_circle', 'thousand_knives'];
-  check(y.s.maxHp === 60 && y.s.deck.length === 10 && yugiStart.every((id) => y.s.deck.filter((c) => c === id).length === 2) && !y.s.deck.includes('dark_burn') && !y.s.deck.includes('dark_hole') && characterArt(lib, y.s) === 'yugi', 'yugi starts with two copies of five cards');
-  const yugiRewards = lib.rewardPool('common', 'yugi').map((c) => c.id);
-  check(yugiRewards.includes('dark_hole') && yugiRewards.includes('eternal_soul') && yugiRewards.includes('dark_magic_attack'), 'yugi can be offered the other cards and extra copies');
-  const kibaRewards = lib.rewardPool('common', 'kiba').map((c) => c.id);
-  check(!kibaRewards.includes('dark_hole') && !kibaRewards.includes('eternal_soul') && kibaRewards.includes('burst_stream') && kibaRewards.includes('azure_eyes') && kibaRewards.includes('frost_breath') && kibaRewards.includes('maiden'), 'kaiba can be offered the other Blue-Eyes cards and extra copies');
+  const yugiStart = ['magic_cylinder', 'magicians_navigation', 'dark_magical_circle', 'thousand_knives'];
+  check(y.s.maxHp === 60 && y.s.deck.length === 10 && yugiStart.every((id) => y.s.deck.filter((c) => c === id).length === 2) && y.s.deck.includes('eternal_soul') && y.s.deck.includes('kuriboh') && !y.s.deck.includes('dark_burn') && !y.s.deck.includes('dark_hole') && characterArt(lib, y.s) === 'yugi', 'yugi starts with his ten-card magician deck');
+  const yugiRewards = lib.classPool('yugi').map((c) => c.id);
+  check(yugiRewards.includes('dark_hole') && yugiRewards.includes('multiply') && yugiRewards.includes('dark_magic_attack'), 'yugi can be offered the other cards');
+  const kibaRewards = lib.classPool('kiba').map((c) => c.id);
+  check(!kibaRewards.includes('dark_hole') && !kibaRewards.includes('multiply') && kibaRewards.includes('burst_stream') && kibaRewards.includes('azure_eyes') && kibaRewards.includes('frost_breath') && kibaRewards.includes('maiden'), 'kaiba can be offered the other Blue-Eyes cards and extra copies');
   check(!yugiRewards.includes('burst_stream') && !yugiRewards.includes('azure_eyes'), 'yugi is not offered Kaiba cards');
   const old = JSON.parse(Run.create(lib, 6).serialize()); delete old.characterId;
   check(Run.load(lib, JSON.stringify(old)).s.characterId === 'yugi', 'old saves default to yugi');
@@ -158,14 +209,16 @@ function autoplay(run: Run, policySeed: number): string {
   let c = fight(['strike'], 'grave_knight');
   c.s.energy = 30;
   check(kwList(lib.unit('blue_eyes').keywords).join(',') === 'Dragon' && kwList(lib.unit('azure_eyes').keywords).join(',') === 'Dragon', 'blue-eyes and azure-eyes are typed Dragon');
-  check(kwList(lib.unit('dark_magician').keywords).join(',') === 'Mage' && kwList(lib.unit('dark_magician_girl').keywords).join(',') === 'Mage' && kwList(lib.unit('maiden').keywords).length === 0, 'both magicians are typed Mage and Maiden has no type');
+  check(kwList(lib.unit('dark_magician').keywords).join(',') === 'Mage' && kwList(lib.unit('dark_magician_girl').keywords).join(',') === 'Mage' && kwList(lib.unit('maiden').keywords).join(',') === 'Mage', 'both magicians and Maiden are typed Mage');
+  check(lib.card('maiden').type === 'mage', 'Maiden is a mage card');
   check(c.play(add(c, 'blue_eyes'), 0) === 'ok' && c.s.units.some((u) => u?.unitId === 'blue_eyes' && u.attack === 5) && c.s.enemies[0].health === 62 && c.s.exhausted.some((card) => card.cardId === 'blue_eyes') && !c.s.discard.some((card) => card.cardId === 'blue_eyes'), 'playing Blue-Eyes summons at 5 attack and exhausts the card');
   const reach = fight(['strike'], 'shade_archer');
   reach.s.energy = 5;
   reach.play(add(reach, 'blue_eyes'));
   reach.endTurn();
   check(reach.s.enemies[0].health === 11, 'a Dragon summon still reaches flying enemies');
-  check(c.play(add(c, 'burst_stream'), 0) === 'ok' && c.s.enemies[0].health === 52, 'burst stream deals 10 to all with Blue-Eyes out');
+  check(c.play(add(c, 'burst_stream'), 0) === 'ok' && c.s.enemies[0].health === 58, 'burst stream deals 4 to all with one Blue-Eyes out');
+  check(lib.card('burst_stream').cost === 2 && lib.card('burst_stream').rarity === 'uncommon', 'burst stream is a 2-cost uncommon');
   const bare = fight(['strike'], 'grave_knight');
   bare.s.energy = 10;
   const bareEnergy = bare.s.energy;
@@ -174,9 +227,9 @@ function autoplay(run: Run, policySeed: number): string {
   check(bare.play(add(bare, 'ultimate_fusion'), 0) === 'unmet' && bare.s.enemies[0].health === 62 && bare.s.energy === bareEnergy && bare.s.hand.length === bareHand + 2, 'ultimate fusion cannot be played without 3 Blue-Eyes');
   c.s.energy = 10;
   const oneEnergy = c.s.energy;
-  check(c.play(add(c, 'ultimate_fusion'), 0) === 'unmet' && c.s.enemies[0].health === 52 && c.s.energy === oneEnergy, 'ultimate fusion cannot be played with only one Blue-Eyes');
+  check(c.play(add(c, 'ultimate_fusion'), 0) === 'unmet' && c.s.enemies[0].health === 58 && c.s.energy === oneEnergy, 'ultimate fusion cannot be played with only one Blue-Eyes');
   const eyes = c.s.units.find((u) => u?.unitId === 'blue_eyes')!;
-  check(c.play(add(c, 'scale_guard')) === 'ok' && c.s.block === 5 && eyes.block === 5, 'scale guard gives 5 block to you and to each Blue-Eyes');
+  check(c.play(add(c, 'scale_guard')) === 'ok' && c.s.block === 5 && eyes.block === 4, 'scale guard gives 5 block to you and 4 block to each Blue-Eyes');
   check(c.play(add(c, 'summon_wisp')) === 'ok', 'a non-dragon summon joins the field');
   const atk = eyes.attack;
   const wisp = c.s.units.find((u) => u?.unitId === 'sigil_wisp')!;
@@ -189,29 +242,34 @@ function autoplay(run: Run, policySeed: number): string {
   frost.play(add(frost, 'frost_breath'), 0);
   check(frost.s.enemies[0].health === 15 && frost.s.enemies[1].health === 21 && frost.intentDamage(frost.s.enemies[0]) === 3, 'frost breath hits all and weakens');
   frost.play(add(frost, 'blue_eyes'), 0);
+  check(frost.s.enemies[0].weak === 3, 'a Blue-Eyes on the field does not add to frost breath');
+  frost.s.discardedThisTurn = true;
   const hp1 = frost.s.enemies[1].health;
   frost.s.energy = 10;
   frost.play(add(frost, 'frost_breath'), 0);
-  check(frost.s.enemies[1].health === hp1 - 5, 'frost breath stays at 5 while Blue-Eyes is out');
-  check(frost.s.enemies[0].weak === 9 && frost.intentDamage(frost.s.enemies[0]) === 0, 'frost breath weakens by an extra 3 while Blue-Eyes is out');
+  check(frost.s.enemies[1].health === hp1 - 5, 'frost breath stays at 5 after a discard');
+  check(frost.s.enemies[0].weak === 9 && frost.intentDamage(frost.s.enemies[0]) === 0, 'frost breath reduces the next attack by 6 after a discard this turn');
+  check(lib.card('frost_breath').rarity === 'uncommon' && lib.card('frost_breath').cost === 2, 'frost breath is a 2-cost uncommon');
 
   const maid = fight(['strike'], 'grave_knight');
   maid.s.energy = 30;
   maid.play(add(maid, 'maiden'));
-  check(maid.s.block === 5 && !maid.choice && maid.s.units.some((u) => u?.unitId === 'maiden'), 'maiden grants 5 block');
+  const maidenUnit = maid.s.units.find((u) => u?.unitId === 'maiden');
+  check(maid.s.block === 0 && !maid.choice && maidenUnit?.health === 8, 'maiden summons at 8 health and grants no block');
   maid.play(add(maid, 'blue_eyes'), 0);
-  check(maid.s.block === 8, 'a Blue-Eyes summon grants 3 block while Maiden is out');
+  check(maid.s.block === 4, 'a Blue-Eyes summon grants 4 block while Maiden is out');
   maid.play(add(maid, 'blue_eyes'), 0);
-  check(maid.s.block === 11, 'each Blue-Eyes summon grants 3 block while Maiden stays out');
+  check(maid.s.block === 8, 'each Blue-Eyes summon grants 4 block while Maiden stays out');
   const maidenSlot = maid.s.units.findIndex((u) => u?.unitId === 'maiden');
   maid.s.units[maidenSlot] = null;
   const blockAfter = maid.s.block;
   maid.play(add(maid, 'blue_eyes'), 0);
   check(maid.s.block === blockAfter && maid.s.units.filter((u) => u?.unitId === 'blue_eyes').length === 3, 'a Blue-Eyes summon grants no extra block once Maiden is gone');
-  const low = maid.s.units.find((u) => u?.unitId === 'blue_eyes')!;
-  low.health = 1;
+  const dragons = maid.s.units.filter((u) => u?.unitId === 'blue_eyes');
+  dragons[0]!.health = 2;
+  dragons[1]!.health = 7;
   const knightHp = maid.s.enemies[0].health;
-  check(maid.play(add(maid, 'blue_eyes'), 0) === 'ok' && low.health === 10 && maid.s.enemies[0].health === knightHp && maid.s.units.filter((u) => u?.unitId === 'blue_eyes').length === 3, 'a fourth Blue-Eyes heals the lowest summon and does not deal 12');
+  check(maid.play(add(maid, 'blue_eyes'), 0) === 'ok' && dragons[0]!.health === 7 && dragons[1]!.health === 10 && dragons[2]!.health === 10 && maid.s.block === blockAfter && maid.s.enemies[0].health === knightHp && maid.s.units.filter((u) => u?.unitId === 'blue_eyes').length === 3, 'a fourth Blue-Eyes heals every Blue-Eyes by 5 and does not summon');
 
   const crowded = fight(['strike'], 'hollow_imp');
   crowded.s.energy = 10;
@@ -219,77 +277,42 @@ function autoplay(run: Run, policySeed: number): string {
   const makeWisp = (uid: number) => ({ uid, unitId: 'sigil_wisp', attack: 2, health: 10, maxHealth: 10, keywords: 0, block: 0 });
   crowded.s.units[0] = makeWisp(80);
   crowded.s.units[1] = makeWisp(81);
-  crowded.s.hand = [
-    { uid: 1, cardId: 'maiden' },
-    { uid: 2, cardId: 'strike' },
-    { uid: 3, cardId: 'ward' },
-  ];
-  crowded.s.draw = [{ uid: 4, cardId: 'blue_eyes' }];
-  crowded.s.discard = [];
-  check(crowded.play(0) === 'ok' && crowded.confirmChoice() && crowded.choose(2) && crowded.choose(3) && crowded.choice?.mode === 'replace' && crowded.s.units[2]?.unitId === 'maiden', 'Maiden on a full field asks which summon to replace');
-  check(crowded.chooseReplacement(0) && crowded.s.units[0]?.unitId === 'blue_eyes' && crowded.s.units[1]?.unitId === 'sigil_wisp' && crowded.s.units[2]?.unitId === 'maiden' && crowded.s.block === 8 && crowded.s.draw.some((card) => card.cardId === 'blue_eyes'), 'Maiden replaces the summon you chose and leaves the Blue-Eyes card');
-
-  const stoneFull = fight(['strike'], 'hollow_imp');
-  stoneFull.s.units[0] = makeWisp(90);
-  stoneFull.s.units[1] = makeWisp(91);
-  stoneFull.s.units[2] = makeWisp(92);
-  stoneFull.s.pendingBlueEyes = true;
-  stoneFull.s.draw = [{ uid: 9, cardId: 'blue_eyes' }];
-  stoneFull.s.hand = [];
-  stoneFull.endTurn();
-  check(stoneFull.choice?.mode === 'replace' && stoneFull.s.units.every((u) => u?.unitId === 'sigil_wisp'), 'White Stone on a full field asks who to replace');
-  stoneFull.passChoice();
-  check(!stoneFull.s.units.some((u) => u?.unitId === 'blue_eyes') && stoneFull.s.hand.some((card) => card.cardId === 'blue_eyes'), 'skipping the replacement leaves the field and the card');
-
-  const skipped = fight(['strike'], 'hollow_imp');
-  skipped.s.energy = 10;
-  skipped.s.hand = [
-    { uid: 1, cardId: 'maiden' },
-    { uid: 2, cardId: 'strike' },
-    { uid: 3, cardId: 'ward' },
-  ];
-  skipped.s.draw = [{ uid: 4, cardId: 'blue_eyes' }];
-  skipped.s.discard = [];
-  check(skipped.play(0) === 'ok' && skipped.choice?.mode === 'confirm', 'maiden asks before the optional summon');
-  skipped.passChoice();
-  check(!skipped.choice && skipped.s.block === 5 && !skipped.s.units.some((u) => u?.unitId === 'blue_eyes') && skipped.s.hand.length === 2, 'skipping keeps the hand and does not summon Blue-Eyes');
-
-  const paid = fight(['strike'], 'hollow_imp');
-  paid.s.energy = 10;
-  paid.s.hand = [
-    { uid: 1, cardId: 'maiden' },
-    { uid: 2, cardId: 'strike' },
-    { uid: 3, cardId: 'ward' },
-  ];
-  paid.s.draw = [{ uid: 4, cardId: 'blue_eyes' }];
-  paid.s.discard = [];
-  check(paid.play(0) === 'ok' && paid.confirmChoice() === true && paid.choice?.mode === 'discard', 'activating the offer starts the discards');
-  check(paid.choose(2) === true && paid.choose(3) === true && !paid.choice, 'two discards finish the ability');
-  check(paid.s.units.some((u) => u?.unitId === 'blue_eyes' && u.attack === 5) && paid.s.block === 8 && paid.s.draw.some((c) => c.cardId === 'blue_eyes') && !paid.s.exhausted.some((c) => c.cardId === 'blue_eyes'), 'Maiden summons Blue-Eyes without taking the card');
+  crowded.s.units[2] = makeWisp(82);
+  crowded.s.hand = [{ uid: 1, cardId: 'maiden' }];
+  check(crowded.play(0) === 'needsReplace' && crowded.s.hand.some((card) => card.cardId === 'maiden'), 'Maiden on a full field asks which summon to replace');
+  check(crowded.play(0, -1, 0) === 'ok' && crowded.s.units[0]?.unitId === 'maiden' && crowded.s.units[1]?.unitId === 'sigil_wisp' && crowded.s.block === 0, 'Maiden replaces the summon you chose and grants no block');
 
   const ward = fight(['strike'], 'grave_knight');
   ward.s.energy = 10;
   const wardEnergy = ward.s.energy;
-  check(ward.play(add(ward, 'azure_eyes')) === 'unmet' && ward.s.energy === wardEnergy && !ward.s.units.some((u) => u), 'azure-eyes cannot be played without a Blue-Eyes to sacrifice');
+  check(ward.play(add(ward, 'azure_eyes')) === 'unmet' && ward.s.energy === wardEnergy && !ward.s.units.some((u) => u), 'azure-eyes cannot be played without a Blue-Eyes or Maiden to sacrifice');
   ward.play(add(ward, 'summon_wisp'));
+  check(ward.play(add(ward, 'azure_eyes')) === 'unmet', 'another summon cannot be sacrificed for azure-eyes');
+  ward.s.hand = [];
   ward.play(add(ward, 'blue_eyes'), 0);
-  check(ward.play(add(ward, 'azure_eyes')) === 'ok' && !ward.s.units.some((u) => u?.unitId === 'blue_eyes') && ward.s.units.some((u) => u?.unitId === 'azure_eyes'), 'azure-eyes sacrifices a Blue-Eyes');
-  const azure = ward.s.units.find((u) => u?.unitId === 'azure_eyes')!;
+  check(ward.play(add(ward, 'azure_eyes')) === 'ok' && !ward.s.units.some((u) => u?.unitId === 'blue_eyes') && ward.s.units.some((u) => u?.unitId === 'azure_eyes' && u.attack === 3 && u.health === 12), 'azure-eyes sacrifices a Blue-Eyes and summons at 3/12');
   const wispWard = ward.s.units.find((u) => u?.unitId === 'sigil_wisp')!;
-  check(ward.s.block === 6 && azure.block === 6 && wispWard.block === 6, 'azure-eyes gives 6 block to you and your summons');
-  azure.health = 4;
-  ward.s.enemies[0].intent = { kind: 'attackUnits', amount: 20 };
+  check(ward.s.block === 0 && wispWard.block === 0, 'azure-eyes gives no block the turn it is summoned');
+  ward.s.enemies[0].intent = { kind: 'block', amount: 1 };
   ward.endTurn();
-  check(ward.s.units.some((u) => u?.unitId === 'azure_eyes' && u.health === 1), 'azure-eyes keeps dragons alive this turn');
-  const still = ward.s.units.find((u) => u?.unitId === 'azure_eyes')!;
-  still.health = 4;
-  ward.s.enemies[0].intent = { kind: 'attackUnits', amount: 20 };
-  ward.endTurn();
-  check(!ward.s.units.some((u) => u?.unitId === 'azure_eyes'), 'dragon ward ends on your next turn');
+  const azure = ward.s.units.find((u) => u?.unitId === 'azure_eyes')!;
+  check(azure.block === 4 && wispWard.block === 4, 'at the start of your turn every summon gains 4 block while azure-eyes is out');
+  const maidAzure = fight(['strike'], 'hollow_imp');
+  maidAzure.s.energy = 10;
+  maidAzure.play(add(maidAzure, 'maiden'));
+  maidAzure.play(add(maidAzure, 'blue_eyes'), 0);
+  check(maidAzure.play(add(maidAzure, 'azure_eyes')) === 'ok' && !maidAzure.s.units.some((u) => u?.unitId === 'maiden') && maidAzure.s.units.some((u) => u?.unitId === 'blue_eyes'), 'azure-eyes takes Maiden before a Blue-Eyes');
+
+  const stonePlay = fight(['strike'], 'hollow_imp');
+  stonePlay.s.energy = 5;
+  check(stonePlay.play(add(stonePlay, 'white_stone')) === 'ok' && stonePlay.s.block === 4 && !stonePlay.choice && stonePlay.s.freeBlueEyes === 0, 'white stone gains 4 block and does not search');
 
   const dig = fight(['strike'], 'hollow_imp');
   dig.s.energy = 5;
-  dig.s.hand = [{ uid: dig.s.nextUid++, cardId: 'white_stone' }];
+  dig.s.hand = [
+    { uid: dig.s.nextUid++, cardId: 'dragon_shrine' },
+    { uid: 9, cardId: 'strike' },
+  ];
   dig.s.draw = [
     { uid: 10, cardId: 'dark_bolt' },
     { uid: 1, cardId: 'strike' },
@@ -297,10 +320,12 @@ function autoplay(run: Run, policySeed: number): string {
     { uid: 3, cardId: 'blue_eyes' },
   ];
   dig.s.discard = [];
-  check(dig.play(0) === 'ok' && !dig.s.pendingBlueEyes && dig.s.hand.length === 0 && dig.s.draw.length === 4 && dig.choice?.cards.map((c) => c.cardId).join(',') === 'blue_eyes,ward,strike', 'white stone shows the top 3 without taking one yet');
+  check(dig.play(0) === 'ok' && dig.choice?.mode === 'discard' && dig.choice.cards.map((c) => c.cardId).join(',') === 'strike', 'dragon shrine asks for a card to discard');
+  check(dig.choose(9) === true && dig.s.discard.some((c) => c.cardId === 'strike') && dig.choice?.mode === 'dig' && dig.choice.cards.map((c) => c.cardId).join(',') === 'blue_eyes,ward,strike', 'discarding opens the top 3');
   check(dig.choose(2) === false && dig.s.hand.length === 0 && dig.s.draw.length === 4, 'a card that is not a dragon cannot be taken');
-  check(dig.choose(3) === true && dig.s.hand.some((ci) => ci.cardId === 'blue_eyes') && !dig.s.hand.some((ci) => ci.cardId === 'strike') && dig.s.draw.length === 3, 'white stone adds the chosen dragon and shuffles the rest back');
+  check(dig.choose(3) === true && dig.s.hand.some((ci) => ci.cardId === 'blue_eyes') && dig.s.draw.map((c) => c.cardId).join(',') === 'strike,ward,dark_bolt', 'dragon shrine adds the chosen dragon and puts the rest on the bottom');
   check(dig.choose(3) === false, 'the same searched card cannot be taken twice');
+
   const miss = fight(['strike'], 'hollow_imp');
   miss.s.energy = 5;
   miss.s.hand = [
@@ -308,15 +333,16 @@ function autoplay(run: Run, policySeed: number): string {
     { uid: 9, cardId: 'strike' },
   ];
   miss.s.draw = [
+    { uid: 10, cardId: 'dark_bolt' },
     { uid: 1, cardId: 'strike' },
     { uid: 2, cardId: 'ward' },
     { uid: 3, cardId: 'claw' },
   ];
   miss.s.discard = [];
-  check(miss.play(0) === 'ok' && miss.choice?.mode === 'discard' && miss.choice.cards.map((c) => c.cardId).join(',') === 'strike', 'dragon shrine asks for a card to discard');
-  check(miss.choose(9) === true && miss.s.discard.some((c) => c.cardId === 'strike') && miss.choice?.mode === 'dig' && miss.choice.cards.length === 3, 'discarding opens the top 3');
+  check(miss.play(0) === 'ok' && miss.choose(9) === true && miss.choice?.mode === 'dig', 'discarding opens the top 3 when none are dragons');
   miss.passChoice();
-  check(!miss.choice && miss.s.hand.length === 0 && miss.s.draw.length === 3, 'dragon shrine shuffles the top 3 back when none are dragons');
+  check(!miss.choice && miss.s.hand.length === 0 && miss.s.draw.map((c) => c.cardId).join(',') === 'strike,ward,claw,dark_bolt', 'dragon shrine puts the looked-at cards on the bottom');
+
   const empty = fight(['strike'], 'hollow_imp');
   empty.s.energy = 5;
   empty.s.hand = [{ uid: empty.s.nextUid++, cardId: 'dragon_shrine' }];
@@ -324,9 +350,33 @@ function autoplay(run: Run, policySeed: number): string {
   empty.s.discard = [];
   check(empty.play(0) === 'ok' && !empty.choice, 'dragon shrine does nothing when the hand has no card to discard');
 
+  const cheap = fight(['strike'], 'hollow_imp');
+  cheap.s.energy = 5;
+  const cheapEyes = { uid: cheap.s.nextUid++, cardId: 'blue_eyes' };
+  cheap.s.hand = [
+    { uid: cheap.s.nextUid++, cardId: 'dragon_shrine' },
+    { uid: 9, cardId: 'strike' },
+    cheapEyes,
+  ];
+  cheap.s.draw = [
+    { uid: 1, cardId: 'strike' },
+    { uid: 2, cardId: 'ward' },
+    { uid: 3, cardId: 'claw' },
+  ];
+  cheap.s.discard = [];
+  check(cheap.costOf(lib.card('blue_eyes')) === 3, 'Blue-Eyes costs 3 before a discard');
+  check(cheap.play(0) === 'ok' && cheap.choose(9) === true, 'discarding for Dragon Shrine marks the turn');
+  cheap.passChoice();
+  check(cheap.costOf(lib.card('blue_eyes')) === 2 && cheap.s.discardedThisTurn, 'Blue-Eyes costs 1 less after a discard this turn');
+  cheap.s.energy = 2;
+  check(cheap.play(cheap.s.hand.findIndex((c) => c.cardId === 'blue_eyes'), 0) === 'ok' && cheap.s.energy === 0 && cheap.s.units.some((u) => u?.unitId === 'blue_eyes'), 'the discounted Blue-Eyes can be played for 2');
+  cheap.s.energy = 5;
+  cheap.endTurn();
+  cheap.s.hand.push({ uid: cheap.s.nextUid++, cardId: 'blue_eyes' });
+  check(cheap.costOf(lib.card('blue_eyes')) === 3 && !cheap.s.discardedThisTurn, 'the discard discount ends on the next turn');
+
   const stone = fight(['strike'], 'hollow_imp');
   stone.s.energy = 5;
-  stone.s.enemies[0].health = 20;
   const stoneUid = stone.s.nextUid++;
   stone.s.hand = [
     { uid: stone.s.nextUid++, cardId: 'dragon_shrine' },
@@ -336,24 +386,51 @@ function autoplay(run: Run, policySeed: number): string {
     { uid: 1, cardId: 'strike' },
     { uid: 2, cardId: 'ward' },
     { uid: 3, cardId: 'claw' },
-    { uid: 4, cardId: 'blue_eyes' },
   ];
   stone.s.discard = [];
-  check(stone.play(0) === 'ok' && stone.choose(stoneUid) === true && stone.s.pendingBlueEyes, 'discarding White Stone by an effect arms a Blue-Eyes summon');
+  check(stone.play(0) === 'ok' && stone.choose(stoneUid) === true && stone.s.freeBlueEyes === 1, 'discarding White Stone makes the next Blue-Eyes free');
   stone.passChoice();
   stone.endTurn();
-  check(stone.s.units.some((u) => u?.unitId === 'blue_eyes') && stone.s.enemies[0].health === 20 && !stone.s.pendingBlueEyes, 'next turn summons Blue-Eyes from the deck without the 12 damage');
-  check([...stone.s.hand, ...stone.s.draw, ...stone.s.discard].filter((c) => c.cardId === 'blue_eyes').length === 1 && !stone.s.exhausted.some((c) => c.cardId === 'blue_eyes'), 'the White Stone summons Blue-Eyes without taking the card');
+  stone.s.hand = [{ uid: stone.s.nextUid++, cardId: 'blue_eyes' }];
+  stone.s.energy = 0;
+  check(stone.costOf(lib.card('blue_eyes')) === 0 && stone.play(0, 0) === 'ok' && stone.s.units.some((u) => u?.unitId === 'blue_eyes') && stone.s.freeBlueEyes === 0 && stone.s.exhausted.some((c) => c.cardId === 'blue_eyes'), 'the next Blue-Eyes costs 0 and is still exhausted');
+
+  const trade = fight(['strike'], 'hollow_imp');
+  trade.s.energy = 5;
+  trade.s.hand = [{ uid: 900, cardId: 'trade_in' }, { uid: 901, cardId: 'ward' }];
+  trade.s.draw = [1, 2, 3, 4].map((n) => ({ uid: 910 + n, cardId: 'strike' }));
+  trade.s.discard = [];
+  check(trade.play(0) === 'ok' && trade.choice?.mode === 'discard' && trade.choose(901) && trade.s.hand.length === 2 && trade.s.discardedThisTurn, 'trade-in discards 1 and draws 2');
+  const tradeEyes = fight(['strike'], 'hollow_imp');
+  tradeEyes.s.energy = 5;
+  tradeEyes.s.hand = [{ uid: 900, cardId: 'trade_in' }, { uid: 901, cardId: 'blue_eyes' }];
+  tradeEyes.s.draw = [1, 2, 3, 4].map((n) => ({ uid: 910 + n, cardId: 'strike' }));
+  tradeEyes.s.discard = [];
+  check(tradeEyes.play(0) === 'ok' && tradeEyes.choose(901) && tradeEyes.s.hand.length === 3, 'trade-in draws 3 when a Blue-Eyes is discarded');
+  check(lib.classPool('kiba').some((card) => card.id === 'trade_in') && !lib.classPool('yugi').some((card) => card.id === 'trade_in'), 'trade-in is only offered to Kaiba');
+
+  const cry = fight(['strike'], 'hollow_imp');
+  cry.s.energy = 10;
+  check(cry.play(add(cry, 'silvers_cry')) === 'unmet', "silver's cry needs a lost Blue-Eyes or one in the discard");
+  cry.s.hand = [];
+  cry.play(add(cry, 'blue_eyes'), 0);
+  cry.s.enemies[0].intent = { kind: 'hunt', amount: 12 };
+  cry.endTurn();
+  check(!cry.s.units.some((u) => u?.unitId === 'blue_eyes') && cry.s.blueEyesLost === 1, 'a destroyed Blue-Eyes is remembered for the combat');
+  cry.s.energy = 10;
+  check(cry.play(add(cry, 'silvers_cry')) === 'ok' && cry.s.units.some((u) => u?.unitId === 'blue_eyes' && u.health === 5 && u.maxHealth === 10) && cry.s.blueEyesLost === 0 && cry.s.exhausted.some((c) => c.cardId === 'silvers_cry'), "silver's cry returns the destroyed Blue-Eyes at 5 HP and exhausts");
+  const cryDiscard = fight(['strike'], 'hollow_imp');
+  cryDiscard.s.energy = 10;
+  cryDiscard.s.discard = [{ uid: 950, cardId: 'blue_eyes' }];
+  check(cryDiscard.play(add(cryDiscard, 'silvers_cry')) === 'ok' && cryDiscard.s.units.some((u) => u?.unitId === 'blue_eyes' && u.health === 10) && !cryDiscard.s.discard.some((c) => c.cardId === 'blue_eyes') && cryDiscard.s.exhausted.some((c) => c.uid === 950), "silver's cry summons from a Blue-Eyes card in the discard");
 
   const trio = fight(['strike'], 'hollow_imp', 'cinder_hound');
   trio.s.energy = 20;
   trio.s.enemies[0].health = 40;
   trio.s.enemies[1].health = 40;
   check(trio.play(add(trio, 'blue_eyes'), 0) === 'ok' && trio.play(add(trio, 'blue_eyes'), 0) === 'ok' && trio.play(add(trio, 'blue_eyes'), 1) === 'ok', 'three Blue-Eyes can share the field');
-  check(trio.play(add(trio, 'ultimate_fusion')) === 'ok' && trio.s.enemies[0].health === 25 && trio.s.enemies[1].health === 25, 'ultimate fusion deals 15 to all with 3 Blue-Eyes');
-  check(trio.play(add(trio, 'burst_stream')) === 'ok' && trio.s.enemies[1].health === 15 && trio.s.units.every((u) => u?.rested), 'burst stream deals 10 and Blue-Eyes cannot attack');
-  trio.endTurn();
-  check(trio.s.enemies[1].health === 15, 'rested Blue-Eyes do not attack that turn');
+  check(trio.play(add(trio, 'burst_stream')) === 'ok' && trio.s.enemies[0].health === 28 && trio.s.enemies[1].health === 28 && trio.s.units.every((u) => !u?.rested), 'burst stream deals 12 to all with 3 Blue-Eyes, and they can still attack');
+  check(trio.play(add(trio, 'ultimate_fusion')) === 'ok' && trio.s.units.filter(Boolean).length === 1 && trio.s.units.some((u) => u?.unitId === 'ultimate_dragon') && !trio.s.units.some((u) => u?.unitId === 'blue_eyes') && trio.s.exhausted.some((c) => c.cardId === 'ultimate_fusion'), 'ultimate fusion sacrifices 3 Blue-Eyes for Blue-Eyes Ultimate Dragon and exhausts');
 
   const scales = fight(['strike'], 'hollow_imp');
   scales.s.energy = 10;
@@ -362,7 +439,14 @@ function autoplay(run: Run, policySeed: number): string {
   const guarded = scales.s.units.find((u) => u?.unitId === 'blue_eyes')!;
   scales.s.enemies[0].intent = { kind: 'attackUnits', amount: 6 };
   scales.endTurn();
-  check(guarded.health === 9, 'Blue-Eyes block absorbs damage before health');
+  check(guarded.health === 8, 'Blue-Eyes block absorbs damage before health');
+
+  const guardAll = fight(['strike'], 'hollow_imp');
+  guardAll.s.units[0] = { uid: 90, unitId: 'azure_eyes', attack: 3, health: 12, maxHealth: 12, keywords: KW.Dragon, block: 0 };
+  guardAll.s.units[1] = { uid: 91, unitId: 'maiden', attack: 2, health: 8, maxHealth: 8, keywords: KW.Mage, block: 0 };
+  guardAll.s.energy = 10;
+  guardAll.play(add(guardAll, 'scale_guard'));
+  check(guardAll.s.units[0]!.block === 4 && guardAll.s.units[1]!.block === 0, 'scale guard shields every Dragon and nothing else');
 }
 {
   const c = fight(['magicians_navigation', 'magicians_navigation', 'dark_hole', 'strike', 'strike'], 'hollow_imp');
@@ -380,7 +464,7 @@ function autoplay(run: Run, policySeed: number): string {
   c.s.enemies[0].strength = 4; c.s.enemies[0].charged = true;
   const hp = c.s.enemies[0].health;
   check(playNamed('dark_hole') === 'ok', 'dark hole plays');
-  check(c.s.enemies[0].strength === 0 && !c.s.enemies[0].charged && c.s.enemies[0].weak === 5 && c.s.enemies[0].health === hp - 5, 'dark hole weakens, strips buffs, and deals 5');
+  check(c.s.enemies[0].strength === 0 && !c.s.enemies[0].charged && c.s.enemies[0].weak === 5 && c.s.enemies[0].health === hp - 8, 'dark hole weakens, strips buffs, and deals 8');
   check(c.s.units.filter(Boolean).length === 2, 'dark hole leaves your magicians in play');
   const third = fight(['magicians_navigation', 'magicians_navigation', 'magicians_navigation', 'strike', 'strike'], 'hollow_imp');
   third.s.energy = 9;
@@ -389,12 +473,12 @@ function autoplay(run: Run, policySeed: number): string {
   const wounded = third.s.units.find((u) => u?.unitId === 'dark_magician')!;
   const other = third.s.units.find((u) => u?.unitId === 'dark_magician_girl')!;
   wounded.health = 3; other.health = 9;
-  check(playNav() === 'ok' && third.s.units.filter(Boolean).length === 2 && wounded.health === 10 && other.health === 9, 'a third navigation heals the lowest summon instead of a duplicate');
+  check(playNav() === 'ok' && third.s.units.filter(Boolean).length === 2 && wounded.block === 6 && other.block === 6 && wounded.health === 3, 'a third navigation gives both magicians 6 Block instead of a duplicate');
   const bare = fight(['dark_hole', 'strike', 'strike', 'strike', 'strike'], 'hollow_imp');
   bare.s.energy = 4;
   const before = bare.s.enemies[0].health;
   bare.play(bare.s.hand.findIndex((ci) => ci.cardId === 'dark_hole'));
-  check(bare.s.enemies[0].health === before - 5 && bare.s.enemies[0].weak === 5, 'dark hole still hits when no magicians are out');
+  check(bare.s.enemies[0].health === before - 8 && bare.s.enemies[0].weak === 5 && bare.s.exhausted.some((ci) => ci.cardId === 'dark_hole'), 'dark hole still hits when no magicians are out, and exhausts');
 }
 {
   const play = (c: Combat, id: string, target = 0) => {
@@ -408,45 +492,46 @@ function autoplay(run: Run, policySeed: number): string {
     c.s.units[slot] = { uid: c.s.nextUid++, unitId: id, attack: d.attack, health: d.health, maxHealth: d.health, keywords: d.keywords };
   };
   const swords = fight(['swords_of_revealing_light', 'strike', 'strike', 'strike', 'strike'], 'hollow_imp');
-  check(play(swords, 'swords_of_revealing_light') === 'ok' && swords.s.block === 5, 'swords grants 5 block now');
+  check(play(swords, 'swords_of_revealing_light') === 'ok' && swords.s.block === 0 && swords.s.exhausted.some((ci) => ci.cardId === 'swords_of_revealing_light'), 'swords gives no block the turn it is played, and exhausts');
+  for (const turn of [2, 3, 4]) {
+    swords.endTurn();
+    check(swords.s.turn === turn && swords.s.block === 5, `swords grants 5 block at the start of turn ${turn}`);
+  }
   swords.endTurn();
-  check(swords.s.turn === 2 && swords.s.hp === 49 && swords.s.block === 5, 'swords block returns on turn 2');
-  swords.endTurn();
-  check(swords.s.turn === 3 && swords.s.hp === 49 && swords.s.block === 5, 'swords block returns on turn 3');
-  swords.endTurn();
-  check(swords.s.turn === 4 && swords.s.block === 0, 'swords block ends after 3 turns');
+  check(swords.s.turn === 5 && swords.s.block === 0, 'swords block ends after 3 turns');
 
   const dma = fight(['dark_magic_attack', 'dark_magic_attack', 'dark_magic_attack', 'strike', 'strike'], 'hollow_imp');
-  check(play(dma, 'dark_magic_attack') === 'ok' && dma.s.enemies[0].health === 15, 'dark magic attack deals 5 alone');
+  dma.s.enemies[0].health = 50;
+  check(play(dma, 'dark_magic_attack') === 'ok' && dma.s.enemies[0].health === 44, 'dark magic attack deals 6 alone');
   summon(dma, 'dark_magician');
-  check(play(dma, 'dark_magic_attack') === 'ok' && dma.s.enemies[0].health === 5, 'dark magic attack deals 10 with Dark Magician');
+  check(play(dma, 'dark_magic_attack') === 'ok' && dma.s.enemies[0].health === 32, 'dark magic attack deals 12 with Dark Magician');
   summon(dma, 'dark_magician_girl');
-  check(play(dma, 'dark_magic_attack') === 'ok' && dma.s.enemies[0].health === 0, 'dark magic attack deals 20 with both magicians');
+  check(play(dma, 'dark_magic_attack') === 'ok' && dma.s.enemies[0].health === 8, 'dark magic attack deals 24 with both magicians');
 
   const knives = fight(['thousand_knives', 'thousand_knives', 'strike', 'strike', 'strike'], 'hollow_imp', 'shade_archer');
-  check(play(knives, 'thousand_knives', 0) === 'ok' && knives.s.enemies[0].health === 15 && knives.s.enemies[1].health === 16, 'thousand knives hits one enemy for 5');
+  check(play(knives, 'thousand_knives', 0) === 'ok' && knives.s.enemies[0].health === 16 && knives.s.enemies[1].health === 16, 'thousand knives hits one enemy for 4');
   summon(knives, 'dark_magician');
   knives.events.length = 0;
-  check(play(knives, 'thousand_knives', 0) === 'ok' && knives.s.enemies[0].health === 5 && knives.s.enemies[1].health === 11, 'thousand knives deals 10 to the target and 5 to the others with Dark Magician');
+  check(play(knives, 'thousand_knives', 0) === 'ok' && knives.s.enemies[0].health === 10 && knives.s.enemies[1].health === 13, 'thousand knives deals 6 to the target and 3 to the others with Dark Magician');
   const targetHits = knives.events.filter((e) => e.t === 'enemyDamaged' && e.uid === knives.s.enemies[0].uid);
   const otherHits = knives.events.filter((e) => e.t === 'enemyDamaged' && e.uid === knives.s.enemies[1].uid);
-  check(targetHits.length === 1 && targetHits[0].t === 'enemyDamaged' && targetHits[0].amount === 10 && otherHits.length === 1 && otherHits[0].t === 'enemyDamaged' && otherHits[0].amount === 5, 'the chosen enemy takes one hit of 10, not the splash as well');
+  check(targetHits.length === 1 && targetHits[0].t === 'enemyDamaged' && targetHits[0].amount === 6 && otherHits.length === 1 && otherHits[0].t === 'enemyDamaged' && otherHits[0].amount === 3, 'the chosen enemy takes one hit of 6, not the splash as well');
 
+  const cylinder = fight(['magic_cylinder', 'strike', 'strike', 'strike', 'strike'], 'hollow_imp');
+  cylinder.s.enemies[0].intent = { kind: 'attack', amount: 6 };
+  check(play(cylinder, 'magic_cylinder') === 'ok' && cylinder.s.enemies[0].health === 14 && cylinder.s.block === 6, "magic cylinder gains 6 block and reflects the enemy's intended attack");
   const quiet = fight(['magic_cylinder', 'strike', 'strike', 'strike', 'strike'], 'hollow_imp');
-  check(play(quiet, 'magic_cylinder') === 'ok' && quiet.s.enemies[0].health === 20 && quiet.s.block === 5, 'magic cylinder deals nothing before you are hit');
-  const cylinder = fight(['strike', 'strike', 'strike', 'strike', 'strike'], 'hollow_imp');
-  cylinder.endTurn();
-  cylinder.s.hand = [{ uid: cylinder.s.nextUid++, cardId: 'magic_cylinder' }];
-  check(play(cylinder, 'magic_cylinder') === 'ok' && cylinder.s.enemies[0].health === 14 && cylinder.s.block === 5, 'magic cylinder deals last turn\'s damage');
+  quiet.s.enemies[0].intent = { kind: 'block', amount: 5 };
+  check(play(quiet, 'magic_cylinder') === 'ok' && quiet.s.enemies[0].health === 20 && quiet.s.block === 6, 'magic cylinder deals nothing when the enemy is not attacking');
+  const capped = fight(['magic_cylinder', 'strike', 'strike', 'strike', 'strike'], 'grave_knight');
+  capped.s.enemies[0].intent = { kind: 'attack', amount: 12 };
+  check(play(capped, 'magic_cylinder') === 'ok' && capped.s.enemies[0].health === 52, 'magic cylinder reflects at most 10');
   const mirrored = fight(['strike', 'strike', 'strike', 'strike', 'strike'], 'hollow_imp');
   summon(mirrored, 'dark_magician');
   summon(mirrored, 'dark_magician_girl');
   mirrored.s.enemies[0].intent = { kind: 'attackUnits', amount: 6 };
   mirrored.endTurn();
-  mirrored.s.energy = 9;
-  mirrored.s.hand = [{ uid: mirrored.s.nextUid++, cardId: 'magic_cylinder' }];
   check(mirrored.s.lastDamageTaken === 6 && mirrored.s.hp === 50, 'two summons hit for 6 count as 6');
-  check(play(mirrored, 'magic_cylinder') === 'ok' && mirrored.s.enemies[0].health === 10, 'magic cylinder reflects that 6 once');
   const shared = fight(['strike', 'strike', 'strike', 'strike', 'strike'], 'hollow_imp', 'hollow_imp');
   summon(shared, 'dark_magician');
   summon(shared, 'dark_magician_girl');
@@ -465,20 +550,29 @@ function autoplay(run: Run, policySeed: number): string {
     { uid: 3, cardId: 'dark_magic_attack' },
   ];
   rod.s.discard = [];
-  check(rod.play(0) === 'ok' && rod.s.block === 2 && rod.choice?.cards.map((c) => c.cardId).join(',') === 'dark_magic_attack,eternal_soul,swords_of_revealing_light', 'magician rod shows the top 3 and still grants block');
+  check(rod.play(0) === 'ok' && rod.s.block === 4 && rod.choice?.cards.map((c) => c.cardId).join(',') === 'dark_magic_attack,eternal_soul,swords_of_revealing_light', 'magician rod shows the top 3 and still grants block');
   check(rod.choose(1) === false && rod.s.hand.length === 0, 'magician rod cannot take a card that is not a Dark Magician card');
   check(rod.choose(3) === true && rod.s.hand.some((ci) => ci.cardId === 'dark_magic_attack') && rod.s.draw.length === 3, 'magician rod adds the chosen Dark Magician card and shuffles the rest back');
 
   const burn = fight(['dark_burn', 'strike', 'strike', 'strike', 'strike'], 'shade_archer');
   burn.s.energy = 4;
   const burnIndex = burn.s.hand.findIndex((ci) => ci.cardId === 'dark_burn');
-  check(burn.play(burnIndex, 0) === 'ok' && burn.s.enemies[0].health === 11, 'dark burn deals 5 now');
+  check(burn.play(burnIndex, 0) === 'ok' && burn.s.enemies[0].health === 16, 'dark burning magic waits for the enemy turn');
   burn.endTurn();
-  check(burn.s.enemies[0].health === 6, 'dark burn deals 5 on the next turn');
+  check(burn.s.enemies[0].health === 11, 'dark burning magic deals 5 on the enemy turn');
+  burn.endTurn(); burn.endTurn();
+  check(burn.s.enemies[0].health === 1, 'dark burning magic deals 5 on the third enemy turn');
   burn.endTurn();
-  check(burn.s.enemies[0].health === 1, 'dark burn deals 5 on the third turn');
-  burn.endTurn();
-  check(burn.s.enemies[0].health === 1, 'dark burn stops after 3 turns');
+  check(burn.s.enemies[0].health === 1, 'dark burning magic stops after 3 turns alone');
+
+  const mage = (uid: number, unitId: string) => ({ uid, unitId, attack: 0, health: 99, maxHealth: 99, keywords: 0, block: 0 });
+  const both = fight(['dark_burn', 'strike', 'strike', 'strike', 'strike'], 'cinder_hound', 'cinder_hound');
+  both.s.energy = 4; both.s.hp = 999;
+  both.s.units[0] = mage(60, 'dark_magician'); both.s.units[1] = mage(61, 'dark_magician_girl');
+  const bothIndex = both.s.hand.findIndex((ci) => ci.cardId === 'dark_burn');
+  check(both.wantsTarget(lib.card('dark_burn')) === false && both.play(bothIndex) === 'ok', 'with both magicians it needs no target');
+  for (let t = 0; t < 5; t++) both.endTurn();
+  check(both.s.enemies.every((e) => e.health === 6), 'with both magicians it burns every enemy for 5 over 4 turns');
 }
 {
   const yugi = lib.character('yugi');

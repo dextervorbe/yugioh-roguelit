@@ -6,7 +6,7 @@
   <title>YugiLite</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Fira+Sans:wght@700&family=Pixelify+Sans:wght@500;700&family=Roboto+Condensed:wght@400;500;600;700&family=Roboto+Slab:wght@800&family=Source+Sans+3:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Cormorant+Garamond:wght@500;700&family=Fira+Sans:wght@700&family=Pixelify+Sans:wght@500;700&family=Roboto+Condensed:wght@400;500;600;700&family=Roboto+Slab:wght@800&family=Source+Sans+3:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>html,body{background:#07060f;height:100%;margin:0;overflow:hidden}#game{width:100%;height:100%}#game canvas{image-rendering:-webkit-optimize-contrast;image-rendering:crisp-edges;image-rendering:pixelated}</style>
 </head>
 <body>
@@ -45,8 +45,11 @@
       </section>
       <section class="select-panel" aria-label="Duelist details">
         <header class="select-heading">
-          <h2 id="select-name"></h2>
-          <p id="select-title"></p>
+          <div>
+            <h2 id="select-name"></h2>
+            <p id="select-title"></p>
+          </div>
+          <button type="button" class="select-view" id="select-view">View cards</button>
         </header>
         <div class="select-stats">
           <div class="select-stat">
@@ -83,6 +86,32 @@
           <button type="button" id="select-cancel">Cancel</button>
           <button type="button" id="select-start">Start run</button>
         </div>
+      </div>
+    </div>
+    <div class="select-modal" id="select-cards" hidden>
+      <div class="select-cards-card" role="dialog" aria-modal="true" aria-labelledby="select-cards-title">
+        <header class="select-cards-head">
+          <div>
+            <h2 id="select-cards-title"></h2>
+            <p>Starter cards, and every card this duelist can be offered during a run.</p>
+          </div>
+          <button type="button" id="select-cards-close">Close</button>
+        </header>
+        <div class="select-cards-grid" id="select-cards-grid"></div>
+      </div>
+      <div class="select-zoom" id="select-zoom" hidden>
+        <article class="select-zoom-card" role="dialog" aria-modal="true" aria-labelledby="select-zoom-name">
+          <div class="select-zoom-art" id="select-zoom-art">
+            <span class="select-zoom-cost" id="select-zoom-cost"></span>
+            <h3 id="select-zoom-name"></h3>
+            <span class="select-zoom-type" id="select-zoom-type"></span>
+          </div>
+          <div class="select-zoom-body">
+            <span class="select-zoom-tag" id="select-zoom-tag"></span>
+            <p id="select-zoom-text"></p>
+          </div>
+        </article>
+        <p class="select-zoom-hint">Click anywhere or press Esc to close</p>
       </div>
     </div>
   </main>

@@ -8,9 +8,17 @@ export type RunPhase = 'map' | 'combat' | 'reward' | 'rest' | 'shop' | 'event' |
 
 export interface ShopItem { cardId: string; price: number; sold: boolean }
 
+/** Chance each offered card is a shared generic instead of one of the duelist's own. */
+const REWARD_GENERIC_CHANCE = 0.15;
+const SHOP_GENERIC_CHANCE = 0.6;
+const EVENT_GENERIC_CHANCE = 0.75;
+
 export interface RunState {
   seed: number; characterId: string; look?: string; hp: number; maxHp: number; gold: number; deck: string[]; map: ActMap;
-  current: number; phase: RunPhase; combatsWon: number; rewardChoices: string[]; rewardGold: number;
+  current: number;
+  /** Map nodes entered so far, in order. */
+  path?: number[];
+  phase: RunPhase; combatsWon: number; rewardChoices: string[]; rewardGold: number;
   shop: ShopItem[]; removePrice: number; eventText: string;
   rewardRng: RngState; eventRng: RngState;
 }
@@ -35,7 +43,7 @@ export class Run {
     const ch = content.character(characterId);
     const s: RunState = {
       seed, characterId: ch.id, look: ch.looks?.find((l) => l.id === look)?.id ?? ch.looks?.[0]?.id, hp: ch.maxHp, maxHp: ch.maxHp, gold: 99, deck: [...ch.starterDeck], map: generateMap(Rng.derive(seed, 1)),
-      current: -1, phase: 'map', combatsWon: 0, rewardChoices: [], rewardGold: 0, shop: [], removePrice: 75, eventText: '',
+      current: -1, path: [], phase: 'map', combatsWon: 0, rewardChoices: [], rewardGold: 0, shop: [], removePrice: 75, eventText: '',
       rewardRng: Rng.derive(seed, 2).s, eventRng: Rng.derive(seed, 3).s,
     };
     return new Run(content, s);
@@ -50,6 +58,7 @@ export class Run {
     if (!this.reachable().includes(i)) return false;
     const s = this.s;
     s.current = i;
+    (s.path ??= []).push(i);
     const n = s.map.nodes[i];
     switch (n.type) {
       case 'duel': this.startCombat(i, 'normal'); break;
@@ -100,18 +109,28 @@ export class Run {
     return order.indexOf(r) < order.indexOf(floor) ? floor : r;
   }
 
-  private distinctCards(n: number, floor: Rarity): string[] {
+  /**
+   * n different cards. Each slot rolls a rarity, then is generic with the given chance and a class card otherwise.
+   * A class slot with nothing left at its rarity takes another of the duelist's cards before a generic. A generic slot does the reverse.
+   */
+  private distinctCards(n: number, floor: Rarity, genericChance: number): string[] {
     const taken = new Set<string>();
+    const ch = this.s.characterId;
     for (let i = 0; i < n; i++) {
-      let pool = this.content.rewardPool(this.rollRarity(floor), this.s.characterId).filter((c) => !taken.has(c.id));
-      if (!pool.length) pool = [...this.content.cards.values()].filter((c) => c.rarity !== 'starter' && !taken.has(c.id));
-      if (!pool.length) break;
+      const r = this.rollRarity(floor);
+      const generic = this.rewardRng.range(0, 100) < genericChance * 100;
+      const tries = generic
+        ? [this.content.genericPool(r), this.content.classPool(ch, r), this.content.genericPool(), this.content.classPool(ch)]
+        : [this.content.classPool(ch, r), this.content.classPool(ch), this.content.genericPool(r), this.content.genericPool()];
+      const pool = tries.map((p) => p.filter((c) => !taken.has(c.id))).find((p) => p.length);
+      if (!pool) break;
       taken.add(this.rewardRng.pick(pool).id);
     }
     return [...taken];
   }
 
-  private offerCards(floor: Rarity) { this.s.rewardChoices = this.distinctCards(3, floor); this.s.phase = 'reward'; }
+  /** Normal card rewards are mostly the duelist's own cards. */
+  private offerCards(floor: Rarity) { this.s.rewardChoices = this.distinctCards(3, floor, REWARD_GENERIC_CHANCE); this.s.phase = 'reward'; }
 
   chooseReward(i: number) {
     const s = this.s;
@@ -131,7 +150,7 @@ export class Run {
   // ---- shop
   private openShop() {
     const price: Record<Rarity, number> = { starter: 30, common: 45, uncommon: 70, rare: 120 };
-    this.s.shop = this.distinctCards(5, 'common').map((id) => {
+    this.s.shop = this.distinctCards(5, 'common', SHOP_GENERIC_CHANCE).map((id) => {
       const base = price[this.content.card(id).rarity];
       return { cardId: id, price: base + this.rewardRng.range(-5, 6), sold: false };
     });
@@ -158,7 +177,7 @@ export class Run {
     if (roll === 0) { s.gold += 30; s.eventText = 'A broken shrine still holds a few coins. You gain 30 gold.'; }
     else if (roll === 1) { this.heal(12); s.eventText = 'A quiet spring restores you. Heal 12.'; }
     else {
-      const id = this.distinctCards(1, 'uncommon')[0];
+      const id = this.distinctCards(1, 'uncommon', EVENT_GENERIC_CHANCE)[0];
       s.deck.push(id); s.hp = Math.max(1, s.hp - 6);
       s.eventText = `A sealed grimoire burns your hands (lose 6 HP) but teaches you ${this.content.card(id).name}.`;
     }
@@ -175,8 +194,12 @@ export class Run {
   static load(content: Content, json: string): Run {
     const s = JSON.parse(json) as RunState;
     s.characterId ??= 'yugi';
+    s.path ??= s.current >= 0 ? [s.current] : [];
     if (s.characterId === 'magus' || s.characterId === 'apprentice') s.characterId = 'yugi';
     if (s.characterId === 'wyrm') s.characterId = 'kiba';
+    s.deck = s.deck.filter((id) => content.cards.has(id));
+    s.rewardChoices = (s.rewardChoices ?? []).filter((id) => content.cards.has(id));
+    s.shop = (s.shop ?? []).filter((it) => content.cards.has(it.cardId));
     return new Run(content, s);
   }
 }

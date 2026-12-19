@@ -1,11 +1,13 @@
 import * as Phaser from 'phaser';
 import { SETS, SET_FALLBACK, STRIPS, hasSet, stripOrigin, tex } from '../art';
 import { Combat as Engine, CombatEvent, EnemyState, MAX_UNITS, UnitState } from '../core/combat';
-import { kwList, needsTarget } from '../core/defs';
+import { CardDef, kwList, needsAlly, needsTarget } from '../core/defs';
 import { G, SPEEDS, getSpeedIndex, route, setSpeedIndex } from '../state';
 import { characterArt, characterName } from '../core/run';
 import { fightSceneFor, placeFightBackground } from '../backgrounds';
 import { backdrop, bar, button, menuButton, CARD_H, CARD_W, cardReadout, cardView, COLORS, endTurnButton, floatText, handCard, HAND_H, HAND_W, heading, openCardChoice, openYesNo, PREVIEW_H, PREVIEW_W, tween, txt, wait, W, H } from '../ui';
+
+type PileKind = 'discard' | 'exhausted' | 'graveyard';
 
 const GROUND = 455;
 const PLAYER_X = 140;
@@ -220,16 +222,20 @@ export class CombatScene extends Phaser.Scene {
   private handOverflow = 0;
   private busy = false;
   private targeting: number | null = null;
-  private aim: 'enemy' | 'ally' | null = null;
+  private aim: 'enemy' | 'ally' | 'attack' | null = null;
+  /** End of turn: summons still waiting for the player to pick their target, and the picks so far (summon uid to enemy uid). */
+  private attackQueue: UnitState[] = [];
+  private attackPicks: Record<number, number> = {};
   private replaceWait: (() => void) | null = null;
   private arrow!: Phaser.GameObjects.Graphics;
   private energyText!: Phaser.GameObjects.Text;
   private drawLabel!: Phaser.GameObjects.Text;
   private discardLabel!: Phaser.GameObjects.Text;
   private exhaustLabel!: Phaser.GameObjects.Text;
+  private graveLabel!: Phaser.GameObjects.Text;
   private pileLayer: Phaser.GameObjects.Container | null = null;
   private pileCards: Phaser.GameObjects.Container | null = null;
-  private pileKind: 'discard' | 'exhausted' | null = null;
+  private pileKind: PileKind | null = null;
   private pileMaxScroll = 0;
   private pilePreview: Phaser.GameObjects.Container | null = null;
   private pilePreviewCard: Phaser.GameObjects.Container | null = null;
@@ -274,6 +280,7 @@ export class CombatScene extends Phaser.Scene {
     this.drawLabel = txt(this, 20, H - 36, '', 17, '#e4dcff', { fontStyle: 'bold', strokeThickness: 3 });
     this.discardLabel = this.pileLabel('discard');
     this.exhaustLabel = this.pileLabel('exhausted');
+    this.graveLabel = this.pileLabel('graveyard');
     const handScale = Math.min(1.05, (W - 430) / (5 * HAND_W + 64));
     const handY = (H - 46) - (HAND_H * handScale) / 2;
     this.endBtn = endTurnButton(this, W - 96, handY + 8, () => this.onEndTurn());
@@ -336,14 +343,21 @@ export class CombatScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- input
   private onCardClicked(i: number) {
-    if (this.busy) return;
+    if (this.busy || this.aim === 'attack') return;
     const ci = this.engine.s.hand[i];
     const d = this.engine.cardDef(ci);
     const why = this.engine.canPlay(i);
     if (why !== 'ok' && why !== 'needsReplace') {
       const gate = d.effects.find((e) => e.minCount);
-      const unmet = gate ? `Need ${gate.minCount} Blue-Eyes` : 'Cannot play';
-      floatText(this, this.hand[i].x, this.hand[i].y - 120, why === 'noEnergy' ? 'Not enough energy' : why === 'noSlot' ? 'No free summon slot' : why === 'unmet' ? unmet : 'Cannot play', '#fca5a5', 20);
+      const req = d.effects.find((e) => e.requires)?.requires;
+      const unmet = gate ? `Need ${gate.minCount} ${G.content.unit(gate.unitId ?? '').name}`
+        : req ? `Need ${req.map((id) => G.content.unit(id).name).join(' and ')}`
+        : d.effects.some((e) => e.kind === 'revive') ? 'No Blue-Eyes to return'
+        : d.effects.some((e) => e.kind === 'reborn') ? 'No monster in your Graveyard can be summoned right now'
+        : d.effects.some((e) => e.kind === 'loseHp') ? 'Not enough HP'
+        : needsAlly(d) ? 'Needs a summon on the field'
+        : d.effects.some((e) => e.unitIds) ? 'Need a Blue-Eyes or Maiden' : 'Cannot play';
+      floatText(this, this.hand[i].x, this.hand[i].y - 120, why === 'noEnergy' ? 'Not enough energy' : why === 'noSlot' ? 'No free summon slot' : why === 'duplicate' ? 'Already on the field' : why === 'unmet' ? unmet : 'Cannot play', '#fca5a5', 20);
       return;
     }
     if (why === 'needsReplace') {
@@ -354,7 +368,17 @@ export class CombatScene extends Phaser.Scene {
       this.layoutHand();
       return;
     }
-    if (needsTarget(d)) {
+    if (needsAlly(d)) {
+      const filled = this.engine.s.units.flatMap((u, slot) => (u ? [slot] : []));
+      if (filled.length === 1) { this.commit(() => this.engine.play(i, -1, filled[0]), i); return; }
+      this.targeting = i;
+      this.aim = 'ally';
+      this.hint.setText('Choose a summon (right-click or Esc to cancel)');
+      this.markAllies(true);
+      this.layoutHand();
+      return;
+    }
+    if (this.engine.wantsTarget(d)) {
       const alive = this.engine.s.enemies.filter((e) => e.health > 0);
       if (alive.length === 1) { this.commit(() => this.engine.play(i, this.engine.s.enemies.indexOf(alive[0])), i); return; }
       this.targeting = i;
@@ -367,7 +391,22 @@ export class CombatScene extends Phaser.Scene {
   }
 
   private onEnemyClicked(enemyIndex: number) {
-    if (this.busy || this.targeting === null || this.aim !== 'enemy') return;
+    if (this.busy) return;
+    if (this.aim === 'attack') {
+      const u = this.attackQueue[0];
+      const e = this.engine.s.enemies[enemyIndex];
+      if (!u || !e || e.health <= 0) return;
+      if (!this.engine.canReach(u, e)) {
+        const a = this.enemies.get(e.uid);
+        if (a) floatText(this, a.container.x, a.container.y - 160, 'Out of reach (Flying)', '#fca5a5', 20);
+        return;
+      }
+      this.attackPicks[u.uid] = e.uid;
+      this.attackQueue.shift();
+      this.promptAttack();
+      return;
+    }
+    if (this.targeting === null || this.aim !== 'enemy') return;
     const i = this.targeting;
     this.cancelTarget();
     this.commit(() => this.engine.play(i, enemyIndex), i);
@@ -413,6 +452,8 @@ export class CombatScene extends Phaser.Scene {
     }
     this.targeting = null;
     this.aim = null;
+    this.attackQueue = [];
+    this.attackPicks = {};
     this.hint.setText('');
     this.arrow.clear();
     this.markAllies(false);
@@ -421,20 +462,51 @@ export class CombatScene extends Phaser.Scene {
 
   private drawArrow(p: Phaser.Input.Pointer) {
     this.arrow.clear();
-    if (this.targeting === null) return;
-    const c = this.hand[this.targeting];
-    if (!c) return;
-    const sx = c.x, sy = c.y - (HAND_H * c.scaleY) / 2;
+    let sx: number, sy: number;
+    if (this.aim === 'attack') {
+      const a = this.attackQueue[0] && this.units.get(this.attackQueue[0].uid);
+      if (!a) return;
+      const b = a.sprite.getBounds();
+      sx = b.centerX; sy = b.top + b.height * 0.35;
+    } else {
+      if (this.targeting === null) return;
+      const c = this.hand[this.targeting];
+      if (!c) return;
+      sx = c.x; sy = c.y - (HAND_H * c.scaleY) / 2;
+    }
     const cx = (sx + p.worldX) / 2, cy = Math.min(sy, p.worldY) - 120;
     const curve = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(sx, sy), new Phaser.Math.Vector2(cx, cy), new Phaser.Math.Vector2(p.worldX, p.worldY));
     const pts = curve.getPoints(20);
     pts.forEach((pt, k) => this.arrow.fillStyle(0xfde68a, 0.4 + 0.6 * k / pts.length).fillCircle(pt.x, pt.y, 3 + 5 * k / pts.length));
   }
 
+  /**
+   * Before the turn ends, the player picks a target for each attacking summon, left to right.
+   * A summon that can only reach one enemy is skipped. Esc or right-click goes back to the turn.
+   */
   private onEndTurn() {
-    if (this.busy || this.engine.s.phase !== 'player') return;
+    if (this.busy || this.engine.s.phase !== 'player' || this.aim === 'attack') return;
     this.cancelTarget();
-    this.commit(() => this.engine.endTurn());
+    const s = this.engine.s;
+    this.attackQueue = this.engine.attackers().filter((u) => s.enemies.filter((e) => this.engine.canReach(u, e)).length > 1);
+    if (!this.attackQueue.length) { this.commit(() => this.engine.endTurn()); return; }
+    this.attackPicks = {};
+    this.aim = 'attack';
+    this.promptAttack();
+  }
+
+  private promptAttack() {
+    this.markAllies(false);
+    const u = this.attackQueue[0];
+    if (!u) {
+      const picks = this.attackPicks;
+      this.cancelTarget();
+      this.commit(() => this.engine.endTurn(picks));
+      return;
+    }
+    this.units.get(u.uid)?.sprite.setTint(0xffd27a);
+    this.hint.setText(`Choose who ${G.content.unit(u.unitId).name} attacks (right-click or Esc to go back)`);
+    this.drawArrow(this.input.activePointer);
   }
 
   /** Runs a rules command, then plays its events. */
@@ -496,9 +568,9 @@ export class CombatScene extends Phaser.Scene {
           const d = G.content.card(ev.cardId);
           const target = ev.target ? this.actor(ev.target) : undefined;
           if (d.id === 'dark_magic_attack') { await this.darkMagicAttack(); break; }
-          if (d.type === 'summon') { void this.player.play('cast'); this.player.sway(1); await wait(this, 150); break; }
+          if (d.type === 'summon' || d.type === 'mage') { void this.player.play('cast'); this.player.sway(1); await wait(this, 150); break; }
           const dmg = d.effects.some((e) => e.kind === 'damage');
-          void this.player.play(dmg && d.cost <= 1 && (d.id === 'strike' || d.id === 'claw') ? 'attack' : 'cast');
+          void this.player.play('cast');
           this.player.sway(1);
           if (dmg) {
             const targets = target ? [target] : [...this.enemies.values()];
@@ -529,16 +601,19 @@ export class CombatScene extends Phaser.Scene {
           const a = this.units.get(ev.uid); const t = this.enemies.get(ev.target);
           if (!a || !t) break;
           void a.play('attack');
-          if (a.set === 'white_dragon') {
+          if (a.set === 'white_dragon' || a.set === 'azure_eyes') {
             await wait(this, 160);
             await this.projectile(a.container.x + 60, GROUND - 90, t, 'white_dragon_projectile');
+          } else if (a.set === 'ultimate_dragon') {
+            await wait(this, 250);
+            await this.projectile(a.container.x + 120, GROUND - 150, t, 'white_dragon_projectile');
           } else await a.lunge(1, a.set ? 46 : 70);
           break;
         }
         case 'enemyActed': {
           const a = this.enemies.get(ev.uid);
           if (!a) break;
-          if (ev.kind === 'attack' || ev.kind === 'attackUnits') { void a.play('attack'); await a.lunge(-1, a.set ? 48 : 78); }
+          if (ev.kind === 'attack' || ev.kind === 'attackUnits' || ev.kind === 'sweep' || ev.kind === 'hunt') { void a.play('attack'); await a.lunge(-1, a.set ? 48 : 78); }
           else {
             const word = ev.kind === 'block' ? 'Shield up' : ev.kind === 'buff' ? 'Empowered!' : 'Charging…';
             floatText(this, a.container.x, a.top, word, '#fde68a', 22);
@@ -579,6 +654,11 @@ export class CombatScene extends Phaser.Scene {
         case 'enemyBuffed': case 'enemyCharged': case 'enemyWeakened': case 'intentSet': break;
         case 'unitHealed': { const a = this.units.get(ev.uid); if (a) { a.hp += ev.amount; a.refresh(); if (ev.amount) floatText(this, a.container.x, a.top, `+${ev.amount}`, '#86efac', 24); } break; }
         case 'unitBuffed': { const a = this.units.get(ev.uid); if (a) { this.unitInfo(a, ev.uid); floatText(this, a.container.x, a.top, `⚔${ev.attack}`, '#fdba74', 24); } await wait(this, 80); break; }
+        case 'attackCancelled': {
+          const a = this.units.get(ev.uid);
+          if (a) { this.impact(a.container.x, GROUND - 40, 0xfde68a); floatText(this, a.container.x, a.top, 'Cancelled!', '#fde68a', 26); await wait(this, 260); }
+          break;
+        }
         case 'unitDied': {
           const a = this.units.get(ev.uid);
           this.units.delete(ev.uid);
@@ -771,7 +851,10 @@ export class CombatScene extends Phaser.Scene {
       const idx = this.engine.s.enemies.findIndex((en) => en.uid === e.uid);
       if (idx >= 0) this.onEnemyClicked(idx);
     });
-    a.sprite.on('pointerover', () => { if (this.aim === 'enemy') a.sprite.setTint(0xffd27a); });
+    a.sprite.on('pointerover', () => {
+      const attacker = this.aim === 'attack' ? this.attackQueue[0] : undefined;
+      if (this.aim === 'enemy' || (attacker && this.engine.canReach(attacker, e))) a.sprite.setTint(0xffd27a);
+    });
     a.sprite.on('pointerout', () => a.sprite.clearTint());
     this.enemies.set(e.uid, a);
     return a;
@@ -851,7 +934,10 @@ export class CombatScene extends Phaser.Scene {
     a.sprite.setInteractive({ useHandCursor: true, pixelPerfect: true, alphaTolerance: 1 });
     a.sprite.on('pointerup', () => this.onUnitClicked(slot));
     a.sprite.on('pointerover', () => { if (this.aimingAlly()) a.sprite.setTint(0xffe7a3); });
-    a.sprite.on('pointerout', () => { if (this.aimingAlly()) a.sprite.setTint(0xffd27a); else a.sprite.clearTint(); });
+    a.sprite.on('pointerout', () => {
+      if (this.aimingAlly() || (this.aim === 'attack' && this.attackQueue[0]?.uid === uid)) a.sprite.setTint(0xffd27a);
+      else a.sprite.clearTint();
+    });
     this.units.set(uid, a);
     void a.play('summon');
     // Place everyone first. That clears position tweens, so the fade has to start after it.
@@ -886,6 +972,8 @@ export class CombatScene extends Phaser.Scene {
     switch (it.kind) {
       case 'attack': return `⚔ ${dmg}${(it.hits ?? 1) > 1 ? ` x${it.hits}` : ''}`;
       case 'attackUnits': return `⚔ ${dmg} to all summons`;
+      case 'sweep': return `⚔ ${dmg} to you and summons`;
+      case 'hunt': return `⚔ ${dmg} to highest summon`;
       case 'block': return `🛡 ${it.amount}`;
       case 'buff': return `▲ +${it.amount} strength`;
       case 'charge': return '⚡ Charging';
@@ -898,18 +986,21 @@ export class CombatScene extends Phaser.Scene {
     this.drawLabel.setText(`Draw ${s.draw.length}`);
     this.discardLabel.setText(`Discard ${s.discard.length}`);
     this.exhaustLabel.setText(`Exhausted ${s.exhausted.length}`);
+    this.graveLabel.setText(`Graveyard ${s.graveyard?.length ?? 0}`);
     this.discardLabel.setInteractive({ useHandCursor: true });
     this.exhaustLabel.setInteractive({ useHandCursor: true });
+    this.graveLabel.setInteractive({ useHandCursor: true });
     const y = H - 36;
     this.drawLabel.setPosition(20, y);
     // Padding sits inside the clickable labels, so their glyphs line up with Draw.
     this.discardLabel.setPosition(this.drawLabel.x + this.drawLabel.width + 16, y - 8);
     this.exhaustLabel.setPosition(this.discardLabel.x + this.discardLabel.width + 16, y - 8);
+    this.graveLabel.setPosition(this.exhaustLabel.x + this.exhaustLabel.width + 16, y - 8);
     void MAX_UNITS;
   }
 
   /** A pile count the player can open. Draw stays a count, since its order is the deck. */
-  private pileLabel(kind: 'discard' | 'exhausted') {
+  private pileLabel(kind: PileKind) {
     const label = txt(this, 0, H - 36, '', 17, '#f6d98a', { fontStyle: 'bold', strokeThickness: 3 });
     label.setPadding(6, 8, 6, 8);
     label.setInteractive({ useHandCursor: true });
@@ -919,15 +1010,18 @@ export class CombatScene extends Phaser.Scene {
     return label;
   }
 
-  /** Show every card in the discard or exhaust pile. The newest card is first. */
-  private openPile(kind: 'discard' | 'exhausted') {
+  /** Show every card in the discard, exhaust, or Graveyard pile. The newest card is first. */
+  private openPile(kind: PileKind) {
     if (this.engine.choice) return;
     if (this.pileKind === kind) { this.closePile(); return; }
     this.hidePreview();
     this.cancelTarget();
     this.closePile();
-    const cards = (kind === 'discard' ? this.engine.s.discard : this.engine.s.exhausted).slice().reverse();
-    const title = kind === 'discard' ? `Discard (${cards.length})` : `Exhausted (${cards.length})`;
+    const s = this.engine.s;
+    const cards: CardDef[] = kind === 'graveyard'
+      ? (s.graveyard ?? []).map((id) => this.engine.graveyardCard(id)).reverse()
+      : (kind === 'discard' ? s.discard : s.exhausted).map((ci) => this.engine.cardDef(ci)).reverse();
+    const title = `${kind === 'discard' ? 'Discard' : kind === 'exhausted' ? 'Exhausted' : 'Graveyard'} (${cards.length})`;
     const layer = this.add.container(0, 0).setDepth(2200);
     const dim = this.add.rectangle(W / 2, H / 2, 8000, 8000, 0x04010f, 0.82).setInteractive();
     dim.on('pointerup', () => this.closePile());
@@ -948,26 +1042,26 @@ export class CombatScene extends Phaser.Scene {
     const gapY = CARD_H * sc + 18;
     const top = 108;
     const holder = this.add.container(0, 0);
-    cards.forEach((ci, k) => {
+    cards.forEach((def, k) => {
       const col = k % perRow;
       const row = Math.floor(k / perRow);
       const rowCount = Math.min(perRow, cards.length - row * perRow);
       const x = W / 2 + (col - (rowCount - 1) / 2) * gapX;
       const y = top + (CARD_H * sc) / 2 + row * gapY;
-      const face = cardView(this, G.content, this.engine.cardDef(ci), x, y).setScale(sc);
+      const face = cardView(this, G.content, def, x, y).setScale(sc);
       holder.add(face);
       face.setInteractive({ useHandCursor: true });
       face.on('pointerover', () => {
         this.tweens.killTweensOf(face);
         this.tweens.add({ targets: face, scale: sc * 1.05, duration: 140, ease: 'Sine.easeOut' });
-        this.armPilePreview(face, ci.cardId);
+        this.armPilePreview(face, def);
       });
       face.on('pointerout', () => {
         this.tweens.killTweensOf(face);
         this.tweens.add({ targets: face, scale: sc, duration: 140, ease: 'Sine.easeOut' });
         this.schedulePilePreviewHide();
       });
-      face.on('pointerup', () => this.showPilePreview(face, ci.cardId));
+      face.on('pointerup', () => this.showPilePreview(face, def));
     });
     layer.add(holder);
     const rows = Math.ceil(cards.length / perRow);
@@ -1001,7 +1095,7 @@ export class CombatScene extends Phaser.Scene {
     return true;
   }
 
-  private armPilePreview(card: Phaser.GameObjects.Container, id: string) {
+  private armPilePreview(card: Phaser.GameObjects.Container, def: CardDef) {
     this.pilePreviewHide?.remove(false);
     this.pilePreviewHide = undefined;
     if (this.pilePreview && this.pilePreviewCard === card) {
@@ -1010,14 +1104,14 @@ export class CombatScene extends Phaser.Scene {
       return;
     }
     this.pilePreviewShow?.remove(false);
-    this.pilePreviewShow = this.time.delayedCall(180, () => this.showPilePreview(card, id));
+    this.pilePreviewShow = this.time.delayedCall(180, () => this.showPilePreview(card, def));
   }
 
-  private showPilePreview(card: Phaser.GameObjects.Container, id: string) {
+  private showPilePreview(card: Phaser.GameObjects.Container, def: CardDef) {
     if (!card.active || !this.pileLayer) return;
     if (this.pilePreviewCard === card && this.pilePreview) return;
     this.hidePilePreview();
-    const face = cardReadout(this, G.content, G.content.card(id), W / 2, H / 2).setAlpha(0).setScale(0.96).setDepth(2400);
+    const face = cardReadout(this, G.content, def, W / 2, H / 2).setAlpha(0).setScale(0.96).setDepth(2400);
     this.tweens.add({ targets: face, alpha: 1, scale: 1, duration: 140, ease: 'Sine.easeOut' });
     face.setInteractive(new Phaser.Geom.Rectangle(-PREVIEW_W / 2, -PREVIEW_H / 2, PREVIEW_W, PREVIEW_H), Phaser.Geom.Rectangle.Contains);
     face.on('pointerover', () => { this.pilePreviewHide?.remove(false); this.pilePreviewHide = undefined; });
@@ -1080,7 +1174,8 @@ export class CombatScene extends Phaser.Scene {
 
   /** One card face, bound to a card instance for the life of that object. */
   private createHandCard(ci: { uid: number; cardId: string }) {
-    const c = handCard(this, G.content, this.engine.cardDef(ci));
+    const def = this.engine.cardDef(ci);
+    const c = handCard(this, G.content, def, 0, 0, this.engine.costOf(def));
     c.setData('uid', ci.uid);
     c.setInteractive({ useHandCursor: true });
     c.on('pointerover', () => {
@@ -1129,7 +1224,11 @@ export class CombatScene extends Phaser.Scene {
     let arrived = 0;
     this.hand = state.map((ci, i) => {
       const existing = kept.get(ci.uid);
-      if (existing) return existing;
+      if (existing) {
+        const costText = existing.getData('costText') as Phaser.GameObjects.Text | undefined;
+        if (costText) costText.setText(String(this.engine.costOf(this.engine.cardDef(ci))));
+        return existing;
+      }
       const c = this.createHandCard(ci);
       // Queue off the right edge. Draw order already appends, so the new card's slot is the far right.
       arrived += 1;
@@ -1175,11 +1274,12 @@ export class CombatScene extends Phaser.Scene {
         });
       });
     }
-    const cards = choice.cards.map((ci) => ({ def: this.engine.cardDef(ci), selectable: this.engine.canChoose(ci.uid) }));
+    const cards = choice.cards.map((ci) => ({ def: this.engine.choiceDef(ci), selectable: this.engine.canChoose(ci.uid) }));
     const step = choice.discardTotal && choice.discardsLeft ? choice.discardTotal - choice.discardsLeft + 1 : 0;
     const title = choice.mode === 'discard'
       ? (step ? `Discard ${step} of ${choice.discardTotal}` : 'Discard 1 Card')
-      : 'Choose 1 Card';
+      : choice.mode === 'reborn' ? 'Summon from the Graveyard'
+      : (choice.picksLeft ?? 1) > 1 ? `Choose up to ${choice.picksLeft} Cards` : 'Choose 1 Card';
     return new Promise((resolve) => {
       const layer = openCardChoice(this, G.content, cards, (index) => {
         const ci = choice.cards[index];
@@ -1216,7 +1316,8 @@ export class CombatScene extends Phaser.Scene {
     this.hidePreview();
     const ci = this.engine.s.hand.find((h) => h.uid === uid);
     if (!ci) return;
-    const face = cardReadout(this, G.content, this.engine.cardDef(ci)).setAlpha(0).setScale(0.96);
+    const def = this.engine.cardDef(ci);
+    const face = cardReadout(this, G.content, def, undefined, undefined, this.engine.costOf(def)).setAlpha(0).setScale(0.96);
     this.tweens.add({ targets: face, alpha: 1, scale: 1, duration: 140, ease: 'Sine.easeOut' });
     face.setInteractive(new Phaser.Geom.Rectangle(-PREVIEW_W / 2, -PREVIEW_H / 2, PREVIEW_W, PREVIEW_H), Phaser.Geom.Rectangle.Contains);
     face.on('pointerover', () => { this.previewHide?.remove(false); this.previewHide = undefined; });

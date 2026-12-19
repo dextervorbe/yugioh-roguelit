@@ -12,13 +12,14 @@ const SCENES = [
 
 const jpg = import.meta.glob('./assets/backgrounds/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const png = import.meta.glob('./assets/backgrounds/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const files: Record<string, string> = { ...jpg, ...png };
+const webp = import.meta.glob('./assets/backgrounds/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const files: Record<string, string> = { ...jpg, ...png, ...webp };
 
 export const fightBackgroundKey = (id: string) => 'bg_' + id;
 
 export function preloadFightBackgrounds(scene: Phaser.Scene) {
   for (const [path, url] of Object.entries(files)) {
-    const id = path.split('/').pop()!.replace(/\.(jpg|png)$/, '');
+    const id = path.split('/').pop()!.replace(/\.(jpg|png|webp)$/, '');
     scene.load.image(fightBackgroundKey(id), url);
   }
 }

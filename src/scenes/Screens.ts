@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { G, newRun, route } from '../state';
-import { backdrop, button, CARD_H, CARD_W, cardReadout, cardView, heading, menuButton, PREVIEW_H, PREVIEW_W, txt, W, H } from '../ui';
+import { backdrop, button, CARD_H, CARD_W, cardReadout, cardView, heading, menuButton, PREVIEW_H, PREVIEW_W, SHOP_CARD_H, SHOP_CARD_W, shopCard, txt, W, H } from '../ui';
+import { fightBackgroundKey } from '../backgrounds';
 
 function header(s: Phaser.Scene, title: string, sub = '') {
   backdrop(s);
@@ -24,12 +25,30 @@ export class Reward extends Phaser.Scene {
   create() {
     const run = G.run!; const r = run.s;
     header(this, 'Spoils', r.rewardGold ? `You found ${r.rewardGold} gold. Add one card to your deck:` : 'Add one card to your deck:');
+    txt(this, W / 2, 140, 'Click a card to read it.', 17, '#c4b5fd').setOrigin(0.5);
     r.rewardChoices.forEach((id, i) => {
       const c = cardView(this, G.content, G.content.card(id), W / 2 + (i - 1) * 230, 340).setScale(1.25);
-      hoverable(this, c, () => { run.chooseReward(i); route(this); });
+      hoverable(this, c, () => inspectCard(this, id, 'Take card', () => { run.chooseReward(i); route(this); }));
     });
     button(this, W / 2, 590, 'Skip', () => { run.chooseReward(-1); route(this); }, 180, 50, 0x3f3f46);
   }
+}
+
+/**
+ * Full-size reading copy of one offered card, with a confirm button and Back. Nothing happens until the player confirms.
+ * Without onConfirm the confirm button is shown disabled. Back or a click outside the card closes it.
+ */
+function inspectCard(s: Phaser.Scene, id: string, confirm: string, onConfirm: (() => void) | null) {
+  const layer = s.add.container(0, 0).setDepth(1500);
+  const dim = s.add.rectangle(W / 2, H / 2, 8000, 8000, 0x04010f, 0.82).setInteractive();
+  dim.on('pointerup', () => layer.destroy());
+  const cy = H / 2 - 36;
+  const face = cardReadout(s, G.content, G.content.card(id), W / 2, cy);
+  face.setInteractive(new Phaser.Geom.Rectangle(-PREVIEW_W / 2, -PREVIEW_H / 2, PREVIEW_W, PREVIEW_H), Phaser.Geom.Rectangle.Contains);
+  const by = cy + PREVIEW_H / 2 + 40;
+  const ok = button(s, W / 2 - 120, by, confirm, () => onConfirm?.(), 220, 52, 0x15803d);
+  if (!onConfirm) ok.setEnabled(false);
+  layer.add([dim, face, ok, button(s, W / 2 + 120, by, 'Back', () => layer.destroy(), 200, 52, 0x3f3f46)]);
 }
 
 export class Rest extends Phaser.Scene {
@@ -44,22 +63,81 @@ export class Rest extends Phaser.Scene {
   }
 }
 
+/** Where the merchant painting's counter top sits, in the painting's own pixels. The card panel lines up with it. */
+const MERCHANT_COUNTER_Y = 465;
+/** Shop cards are drawn at 150x240 and shown this much larger. */
+const SHOP_SCALE = 1.15;
+const SHOP_PANEL = { x: (W - 980) / 2, y: 318, w: 980, h: 338 };
+
 export class Shop extends Phaser.Scene {
   constructor() { super('Shop'); }
   create() {
-    const run = G.run!;
-    header(this, 'Wandering Merchant', 'Click a card to buy it.');
-    run.s.shop.forEach((it, i) => {
-      const x = W / 2 + (i - 2) * 190, y = 320;
-      const c = cardView(this, G.content, G.content.card(it.cardId), x, y);
-      const price = txt(this, x, y + CARD_H / 2 + 22, it.sold ? 'SOLD' : `● ${it.price}`, 22, it.sold ? '#71717a' : run.s.gold >= it.price ? '#fde68a' : '#f87171').setOrigin(0.5);
-      if (it.sold) c.setAlpha(0.35);
-      else hoverable(this, c, () => { if (run.buy(i)) this.scene.restart(); else this.cameras.main.shake(100, 0.004); });
-      void price;
+    const run = G.run!; const r = run.s;
+    this.background();
+
+    // HUD, title banner and subtitle sit over the sky and the tent canopy, clear of the merchant.
+    const hud = this.add.graphics();
+    hud.fillStyle(0x0b0816, 0.82).fillRoundedRect(-12, 20, 287, 38, 10).lineStyle(2, 0xf5c84c, 0.55).strokeRoundedRect(-12, 20, 287, 38, 10);
+    txt(this, 16, 39, `♥ ${r.hp}/${r.maxHp}    ● ${r.gold} gold    Deck ${r.deck.length}`, 17, '#f5f0ff', { fontStyle: 'bold', strokeThickness: 3 }).setOrigin(0, 0.5);
+    menuButton(this);
+    const banner = this.add.graphics();
+    banner.fillStyle(0x140c22, 0.88).fillRoundedRect(W / 2 - 210, 14, 420, 64, 14).lineStyle(3, 0xf5c84c, 0.9).strokeRoundedRect(W / 2 - 210, 14, 420, 64, 14);
+    heading(this, W / 2, 46, 'Wandering Merchant', 34, '#f6f0e4', { strokeThickness: 4 }).setOrigin(0.5);
+    const sub = this.add.graphics();
+    sub.fillStyle(0x0b0816, 0.85).fillRoundedRect(W / 2 - 105, 84, 210, 28, 14).lineStyle(1.5, 0xf5c84c, 0.5).strokeRoundedRect(W / 2 - 105, 84, 210, 28, 14);
+    txt(this, W / 2, 98, 'Click a card to read it.', 15, '#f1ecff').setOrigin(0.5);
+
+    const p = SHOP_PANEL;
+    const panel = this.add.graphics();
+    panel.fillStyle(0x0b0816, 0.55).fillRoundedRect(p.x, p.y, p.w, p.h, 14).lineStyle(2, 0xf5c84c, 0.35).strokeRoundedRect(p.x, p.y, p.w, p.h, 14);
+    const cw = SHOP_CARD_W * SHOP_SCALE, ch = SHOP_CARD_H * SHOP_SCALE;
+    const gap = 16, row = 5 * cw + 4 * gap;
+    r.shop.forEach((it, i) => {
+      if (it.sold) return;
+      const x = p.x + (p.w - row) / 2 + cw / 2 + i * (cw + gap);
+      const y = p.y + 14 + ch / 2;
+      const affordable = r.gold >= it.price;
+      const c = shopCard(this, G.content, G.content.card(it.cardId), x, y).setScale(SHOP_SCALE);
+      const priceY = y + ch / 2 + 12 + 11;
+      const coin = this.add.circle(0, priceY, 7, affordable ? 0xf5c84c : 0x9a3b3b);
+      const price = heading(this, 0, priceY, String(it.price), 20, affordable ? '#fde68a' : '#f87171').setOrigin(0, 0.5);
+      const pw = 14 + 6 + price.width;
+      coin.setX(x - pw / 2 + 7); price.setX(x - pw / 2 + 20);
+      c.setInteractive({ useHandCursor: true });
+      if (!affordable) {
+        c.setAlpha(0.5);
+        c.postFX?.addColorMatrix().grayscale();
+        c.on('pointerup', () => inspectCard(this, it.cardId, `Need ● ${it.price}`, null));
+        return;
+      }
+      const glow = c.getData('glow') as Phaser.GameObjects.Graphics;
+      c.on('pointerover', () => { this.tweens.killTweensOf(c); this.tweens.add({ targets: c, y: y - 6, duration: 140, ease: 'Sine.easeOut' }); glow.setAlpha(1); });
+      c.on('pointerout', () => { this.tweens.killTweensOf(c); this.tweens.add({ targets: c, y, duration: 140, ease: 'Sine.easeOut' }); glow.setAlpha(0); });
+      c.on('pointerup', () => inspectCard(this, it.cardId, `Buy  ● ${it.price}`, () => { if (run.buy(i)) this.scene.restart(); }));
     });
-    const rm = button(this, W / 2 - 160, 620, `Remove a card (● ${run.s.removePrice})`, () => this.scene.launch('Deck', { mode: 'shopRemove' }), 300, 54, 0x7c2d12);
-    rm.setEnabled(run.s.gold >= run.s.removePrice);
-    button(this, W / 2 + 160, 620, 'Leave', () => { run.leaveShop(); route(this); }, 200, 54, 0x3f3f46);
+
+    const by = 688;
+    const rm = button(this, W / 2 - 122, by, `Remove a card  ● ${r.removePrice}`, () => this.scene.launch('Deck', { mode: 'shopRemove' }), 265, 44, 0x7c2d12);
+    rm.setEnabled(r.gold >= r.removePrice);
+    button(this, W / 2 + 162, by, 'Leave', () => { run.leaveShop(); route(this); }, 182, 44, 0x3f3f46);
+  }
+
+  /** The merchant painting covers the screen, with its counter top level with the card panel. */
+  private background() {
+    const key = fightBackgroundKey('merchant');
+    if (!this.textures.exists(key)) { backdrop(this); return; }
+    const tex = this.textures.get(key);
+    tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    const src = tex.getSourceImage() as { width: number; height: number };
+    const img = this.add.image(W / 2, SHOP_PANEL.y, key).setOrigin(0.5, MERCHANT_COUNTER_Y / src.height).setDepth(-20);
+    const layout = () => {
+      const gw = this.scale.gameSize.width, gh = this.scale.gameSize.height;
+      const above = SHOP_PANEL.y - (H - gh) / 2, below = (H + gh) / 2 - SHOP_PANEL.y;
+      img.setScale(Math.max(gw / src.width, above / MERCHANT_COUNTER_Y, below / (src.height - MERCHANT_COUNTER_Y)));
+    };
+    layout();
+    this.scale.on('resize', layout);
+    this.events.once('shutdown', () => this.scale.off('resize', layout));
   }
 }
 

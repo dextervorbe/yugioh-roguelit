@@ -229,9 +229,18 @@ function placeArt(s: Phaser.Scene, key: string, cx: number, cy: number, frameW: 
 
 const CHARCOAL = 0x0b0816;
 const READABLE = '#F5F0FF';
+/** How dark the name band and ability panel are over the painting. Bright art needs this to keep text legible. */
+const TEXT_BAND_ALPHA = 0.86;
+
+/** Dark name band on top and ability panel at the bottom, with a soft fade into the art above the panel. */
+function textBands(g: Phaser.GameObjects.Graphics, left: number, top: number, w: number, h: number, nameBand: number, panelTop: number, fade: number) {
+  g.fillStyle(CHARCOAL, TEXT_BAND_ALPHA).fillRect(left, top, w, nameBand);
+  g.fillGradientStyle(CHARCOAL, CHARCOAL, CHARCOAL, CHARCOAL, 0, 0, TEXT_BAND_ALPHA, TEXT_BAND_ALPHA).fillRect(left, panelTop - fade, w, fade);
+  g.fillStyle(CHARCOAL, TEXT_BAND_ALPHA).fillRect(left, panelTop, w, top + h - panelTop);
+}
 
 /** A card face as a Container, origin at its centre. The hand, shop, and rewards all use this. */
-export function cardView(s: Phaser.Scene, content: Content, def: CardDef, x = 0, y = 0): Phaser.GameObjects.Container {
+export function cardView(s: Phaser.Scene, content: Content, def: CardDef, x = 0, y = 0, cost = def.cost): Phaser.GameObjects.Container {
   const c = s.add.container(x, y);
   const left = -CARD_W / 2, top = -CARD_H / 2;
   const tone = cardTone(content, def);
@@ -246,7 +255,7 @@ export function cardView(s: Phaser.Scene, content: Content, def: CardDef, x = 0,
   const nameLeft = left + 36;
   const nameWidth = CARD_W - 52;
   const nameSize = def.name.length > 22 ? 14 : def.name.length > 16 ? 15 : 16;
-  const nameText = heading(s, nameLeft + nameWidth / 2, top + 8, def.name.toUpperCase(), nameSize, tone.name, { wordWrap: { width: nameWidth }, align: 'center', strokeThickness: 2 }).setOrigin(0.5, 0);
+  const nameText = heading(s, nameLeft + nameWidth / 2, top + 8, def.name.toUpperCase(), nameSize, tone.name, { wordWrap: { width: nameWidth }, align: 'center', strokeThickness: 3 }).setOrigin(0.5, 0);
   const nameBand = Math.max(40, nameText.height + 16);
 
   const body = cardBody(content, def);
@@ -269,7 +278,7 @@ export function cardView(s: Phaser.Scene, content: Content, def: CardDef, x = 0,
   }
   bodyText.setY(top + CARD_H - bottomPad);
   const typeY = bodyText.y - bodyText.height - 16;
-  const typeLabel = def.type === 'summon' ? 'MONSTER' : def.type === 'trap' ? 'TRAP' : 'SPELL';
+  const typeLabel = def.type === 'mage' ? 'MAGE' : def.type === 'summon' ? 'MONSTER' : def.type === 'trap' ? 'TRAP' : def.type === 'power' ? 'POWER' : 'SPELL';
   const typeText = heading(s, 0, typeY, typeLabel, 13, tone.type, { strokeThickness: 0 }).setOrigin(0.5);
   const textShade = typeY - 14;
 
@@ -294,8 +303,7 @@ export function cardView(s: Phaser.Scene, content: Content, def: CardDef, x = 0,
   }
 
   const shade = s.add.graphics();
-  shade.fillStyle(CHARCOAL, 0.55).fillRect(left, top, CARD_W, nameBand);
-  shade.fillStyle(CHARCOAL, 0.5).fillRect(left, textShade, CARD_W, top + CARD_H - textShade);
+  textBands(shade, left, top, CARD_W, CARD_H, nameBand, textShade, 18);
   shade.lineStyle(2, tone.border, 1).strokeRoundedRect(left + 1, top + 1, CARD_W - 2, CARD_H - 2, 8);
   shade.lineStyle(1, tone.inner, 0.9).strokeRoundedRect(left + 4, top + 4, CARD_W - 8, CARD_H - 8, 6);
   c.add(shade);
@@ -305,7 +313,7 @@ export function cardView(s: Phaser.Scene, content: Content, def: CardDef, x = 0,
   badge.fillStyle(tone.badge, 1).fillCircle(bx, by, 13);
   badge.lineStyle(2, tone.ring, 1).strokeCircle(bx, by, 13);
   c.add(badge);
-  c.add(txt(s, bx, by, String(def.cost), 16, tone.cost, { fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5));
+  c.add(txt(s, bx, by, String(cost), 16, tone.cost, { fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5));
   nameText.setY(top + (nameBand - nameText.height) / 2);
   c.add(nameText);
   c.add(typeText);
@@ -317,7 +325,7 @@ export function cardView(s: Phaser.Scene, content: Content, def: CardDef, x = 0,
 }
 
 /** Hand face: cost, name, artwork, and type. The ability is left for the hover card. */
-export function handCard(s: Phaser.Scene, content: Content, def: CardDef, x = 0, y = 0): Phaser.GameObjects.Container {
+export function handCard(s: Phaser.Scene, content: Content, def: CardDef, x = 0, y = 0, cost = def.cost): Phaser.GameObjects.Container {
   const c = s.add.container(x, y);
   const left = -HAND_W / 2, top = -HAND_H / 2;
   const tone = cardTone(content, def);
@@ -333,7 +341,7 @@ export function handCard(s: Phaser.Scene, content: Content, def: CardDef, x = 0,
   const nameText = heading(s, left + 34 + nameWidth / 2, top + 6, def.name.toUpperCase(), nameSize, tone.name, { wordWrap: { width: nameWidth }, align: 'center', strokeThickness: 2 }).setOrigin(0.5, 0);
   const nameBand = Math.min(36, Math.max(26, nameText.height + 10));
 
-  const typeLabel = def.type === 'summon' ? 'MONSTER' : def.type === 'trap' ? 'TRAP' : 'SPELL';
+  const typeLabel = def.type === 'mage' ? 'MAGE' : def.type === 'summon' ? 'MONSTER' : def.type === 'trap' ? 'TRAP' : def.type === 'power' ? 'POWER' : 'SPELL';
   const typeText = heading(s, 0, top + HAND_H - 14, typeLabel, 11, tone.type, { strokeThickness: 0 }).setOrigin(0.5);
   const chipW = Math.max(54, typeText.width + 16);
   const chipH = 16;
@@ -345,7 +353,7 @@ export function handCard(s: Phaser.Scene, content: Content, def: CardDef, x = 0,
   if (s.textures.exists(artKey)) c.add(placeArt(s, artKey, 0, 0, HAND_W, HAND_H));
 
   const shade = s.add.graphics();
-  shade.fillStyle(CHARCOAL, 0.72).fillRect(left, top, HAND_W, nameBand);
+  shade.fillStyle(CHARCOAL, TEXT_BAND_ALPHA).fillRect(left, top, HAND_W, nameBand);
   shade.fillStyle(CHARCOAL, 0.82).fillRoundedRect(-chipW / 2, typeText.y - chipH / 2, chipW, chipH, 4);
   shade.lineStyle(2, tone.border, 1).strokeRoundedRect(left + 1, top + 1, HAND_W - 2, HAND_H - 2, 8);
   shade.lineStyle(1, tone.inner, 0.9).strokeRoundedRect(left + 4, top + 4, HAND_W - 8, HAND_H - 8, 6);
@@ -356,7 +364,9 @@ export function handCard(s: Phaser.Scene, content: Content, def: CardDef, x = 0,
   badge.fillStyle(tone.badge, 1).fillCircle(bx, by, 12);
   badge.lineStyle(2, tone.ring, 1).strokeCircle(bx, by, 12);
   c.add(badge);
-  c.add(txt(s, bx, by, String(def.cost), 14, tone.cost, { fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5));
+  const costText = txt(s, bx, by, String(cost), 14, tone.cost, { fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5);
+  c.add(costText);
+  c.setData('costText', costText);
   nameText.setY(top + (nameBand - nameText.height) / 2);
   c.add(nameText);
   c.add(typeText);
@@ -377,6 +387,67 @@ function cardBody(content: Content, def: CardDef) {
   return body;
 }
 
+export const SHOP_CARD_W = 150, SHOP_CARD_H = 240;
+const SHOP_TYPE: Record<string, { label: string; color: number }> = {
+  spell: { label: 'SPELL', color: 0x1fa58f }, trap: { label: 'TRAP', color: 0xc8508c },
+  summon: { label: 'MONSTER', color: 0xd38b2c }, mage: { label: 'MONSTER', color: 0xd38b2c }, power: { label: 'POWER', color: 0x8b5cf6 },
+};
+
+/**
+ * Merchant card face, origin at its centre: cost badge and name on top, a 134x80 art strip, the type pill, then the description.
+ * The badge and border take the card type's colour. The caller adds the price and the hover.
+ */
+export function shopCard(s: Phaser.Scene, content: Content, def: CardDef, x = 0, y = 0): Phaser.GameObjects.Container {
+  const c = s.add.container(x, y);
+  const w = SHOP_CARD_W, h = SHOP_CARD_H, left = -w / 2, top = -h / 2, pad = 8;
+  const type = SHOP_TYPE[def.type] ?? SHOP_TYPE.spell;
+  const typeCss = '#' + type.color.toString(16).padStart(6, '0');
+
+  const glow = s.add.graphics().setAlpha(0);
+  glow.fillStyle(type.color, 0.35).fillRoundedRect(left - 8, top - 8, w + 16, h + 16, 16);
+  const frame = s.add.graphics();
+  frame.fillStyle(0x120c1f, 0.96).fillRoundedRect(left, top, w, h, 10);
+  frame.lineStyle(3, type.color, 1).strokeRoundedRect(left + 1.5, top + 1.5, w - 3, h - 3, 10);
+  c.add([glow, frame]);
+
+  const bx = left + pad + 14, by = top + pad + 14;
+  const badge = s.add.graphics();
+  badge.fillStyle(0x1d1530, 1).fillCircle(bx, by, 14).lineStyle(2.5, type.color, 1).strokeCircle(bx, by, 14);
+  c.add(badge);
+  c.add(heading(s, bx, by, String(def.cost), 16, '#fff6d8').setOrigin(0.5));
+
+  const nameLeft = bx + 14 + 7, nameW = w / 2 - pad - nameLeft;
+  let nameSize = 12;
+  const name = heading(s, nameLeft, by, def.name.toUpperCase(), nameSize, '#f6f0e4', { wordWrap: { width: nameW, useAdvancedWrap: true }, lineSpacing: 0 }).setOrigin(0, 0.5);
+  while (name.height > nameSize * 2.6 && nameSize > 8) { nameSize -= 1; name.setFontSize(nameSize); }
+  c.add(name);
+
+  const artTop = top + pad + 28 + pad, artW = w - 16, artH = 80;
+  const artKey = cardArtKey(def.id);
+  if (s.textures.exists(artKey)) c.add(placeArt(s, artKey, 0, artTop + artH / 2, artW, artH));
+  else c.add(s.add.rectangle(0, artTop + artH / 2, artW, artH, 0x2a2340));
+  const artEdge = s.add.graphics();
+  artEdge.lineStyle(1, 0xffffff, 0.18).strokeRoundedRect(-artW / 2, artTop, artW, artH, 4);
+  c.add(artEdge);
+
+  const pillY = artTop + artH + 6 + 10;
+  const pillText = heading(s, 0, pillY, type.label, 12, typeCss).setOrigin(0.5);
+  const pillW = pillText.width + 22;
+  const pill = s.add.graphics();
+  pill.fillStyle(0x0b0816, 1).fillRoundedRect(-pillW / 2, pillY - 10, pillW, 20, 10).lineStyle(1.5, type.color, 1).strokeRoundedRect(-pillW / 2, pillY - 10, pillW, 20, 10);
+  c.add([pill, pillText]);
+
+  const descTop = pillY + 10 + 5, descH = top + h - pad - descTop, descW = w - 16;
+  let descSize = 11;
+  const desc = txt(s, 0, descTop + descH / 2, cardBody(content, def), descSize, READABLE, { wordWrap: { width: descW, useAdvancedWrap: true }, align: 'center', lineSpacing: 1 }).setOrigin(0.5);
+  while (desc.height > descH && descSize > 8) { descSize -= 1; desc.setFontSize(descSize); }
+  c.add(desc);
+
+  c.setData('glow', glow);
+  c.setSize(w, h);
+  return c;
+}
+
 /** Width of the inspection card that floats above the hand. Height keeps the card's proportions. */
 export const PREVIEW_W = 300;
 export const PREVIEW_H = Math.round(PREVIEW_W * CARD_H / CARD_W);
@@ -385,7 +456,7 @@ export const PREVIEW_H = Math.round(PREVIEW_W * CARD_H / CARD_W);
  * A large reading copy of a card. Same name, cost, art, type, and ability as the hand card.
  * The painting fills the card. The ability is drawn on a charcoal panel over it.
  */
-export function cardReadout(s: Phaser.Scene, content: Content, def: CardDef, x = W / 2, y = 28 + PREVIEW_H / 2): Phaser.GameObjects.Container {
+export function cardReadout(s: Phaser.Scene, content: Content, def: CardDef, x = W / 2, y = 28 + PREVIEW_H / 2, cost = def.cost): Phaser.GameObjects.Container {
   const c = s.add.container(x, y).setDepth(1600);
   const w = PREVIEW_W, h = PREVIEW_H;
   const left = -w / 2, top = -h / 2;
@@ -394,7 +465,7 @@ export function cardReadout(s: Phaser.Scene, content: Content, def: CardDef, x =
 
   const nameWidth = w - 78;
   const nameSize = def.name.length > 22 ? 18 : 20;
-  const nameText = heading(s, left + 58 + nameWidth / 2, top + 12, def.name.toUpperCase(), nameSize, tone.name, { wordWrap: { width: nameWidth }, align: 'center', strokeThickness: 2 }).setOrigin(0.5, 0);
+  const nameText = heading(s, left + 58 + nameWidth / 2, top + 12, def.name.toUpperCase(), nameSize, tone.name, { wordWrap: { width: nameWidth }, align: 'center', strokeThickness: 3 }).setOrigin(0.5, 0);
   const nameBand = Math.max(52, nameText.height + 20);
 
   const body = cardBody(content, def);
@@ -406,7 +477,7 @@ export function cardReadout(s: Phaser.Scene, content: Content, def: CardDef, x =
     bodySize -= 1;
     bodyText.setFontSize(bodySize).setLineSpacing(Math.round(bodySize * 0.42)).setWordWrapWidth(textWidth, true);
   }
-  const typeLabel = def.type === 'summon' ? 'MONSTER' : def.type === 'trap' ? 'TRAP' : 'SPELL';
+  const typeLabel = def.type === 'mage' ? 'MAGE' : def.type === 'summon' ? 'MONSTER' : def.type === 'trap' ? 'TRAP' : def.type === 'power' ? 'POWER' : 'SPELL';
   const typeText = heading(s, 0, 0, typeLabel, 16, tone.type, { strokeThickness: 0 }).setOrigin(0.5, 0);
   const panelH = pad + typeText.height + 8 + bodyText.height + pad;
   const panelTop = top + h - panelH;
@@ -420,8 +491,7 @@ export function cardReadout(s: Phaser.Scene, content: Content, def: CardDef, x =
   if (s.textures.exists(artKey)) c.add(placeArt(s, artKey, 0, 0, w, h));
 
   const shade = s.add.graphics();
-  shade.fillStyle(CHARCOAL, 0.55).fillRect(left, top, w, nameBand);
-  shade.fillStyle(CHARCOAL, 0.5).fillRect(left, panelTop, w, top + h - panelTop);
+  textBands(shade, left, top, w, h, nameBand, panelTop, 28);
   shade.lineStyle(3, tone.border, 1).strokeRoundedRect(left + 1, top + 1, w - 2, h - 2, 12);
   shade.lineStyle(2, tone.inner, 0.95).strokeRoundedRect(left + 6, top + 6, w - 12, h - 12, 9);
   c.add(shade);
@@ -431,7 +501,7 @@ export function cardReadout(s: Phaser.Scene, content: Content, def: CardDef, x =
   badge.fillStyle(tone.badge, 1).fillCircle(bx, by, 18);
   badge.lineStyle(2, tone.ring, 1).strokeCircle(bx, by, 18);
   c.add(badge);
-  c.add(txt(s, bx, by, String(def.cost), 22, tone.cost, { fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5));
+  c.add(txt(s, bx, by, String(cost), 22, tone.cost, { fontStyle: 'bold', strokeThickness: 0 }).setOrigin(0.5));
   nameText.setY(top + (nameBand - nameText.height) / 2);
   c.add(nameText);
   c.add(typeText);

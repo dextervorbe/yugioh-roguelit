@@ -1,0 +1,10 @@
+{
+  "cellWidth": 512,
+  "cellHeight": 297,
+  "frames": 4,
+  "pivot": [0.5, 0.00673400673400673],
+  "fps": 12,
+  "loop": false,
+  "kind": "body",
+  "action": "attack"
+}

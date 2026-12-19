@@ -1,0 +1,10 @@
+{
+  "cellWidth": 336,
+  "cellHeight": 300,
+  "frames": 4,
+  "pivot": [0.5, 0.00666666666666667],
+  "fps": 10,
+  "loop": false,
+  "kind": "body",
+  "action": "land"
+}

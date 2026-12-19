@@ -26,6 +26,10 @@ async function fontsReady() {
         await document.fonts.load('700 24px "Fira Sans"');
         await document.fonts.load('700 16px "Fira Sans"');
         await document.fonts.load('800 20px "Roboto Slab"');
+        await document.fonts.load('600 15px "Cinzel"');
+        await document.fonts.load('700 16px "Cinzel"');
+        await document.fonts.load('900 28px "Cinzel"');
+        await document.fonts.load('500 16px "Pixelify Sans"');
       })(),
       new Promise((resolve) => window.setTimeout(resolve, 2500)),
     ]);
