@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { G, newRun, route } from '../state';
 import { backdrop, button, CARD_H, CARD_W, cardReadout, cardView, heading, menuButton, PREVIEW_H, PREVIEW_W, SHOP_CARD_H, SHOP_CARD_W, shopCard, txt, view, W, H } from '../ui';
-import { fightBackgroundKey } from '../backgrounds';
+import { fightBackgroundKey } from '../render/backgrounds';
 
 function header(s: Phaser.Scene, title: string, sub = '') {
   backdrop(s);

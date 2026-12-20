@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { H, view, W } from './ui';
+import { H, view, W } from '../ui';
 
 const GROUND = 455;
 
@@ -10,9 +10,9 @@ const SCENES = [
   { id: 'moon', foot: 1, ground: GROUND + 78 },
 ] as const;
 
-const jpg = import.meta.glob('./assets/backgrounds/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const png = import.meta.glob('./assets/backgrounds/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const webp = import.meta.glob('./assets/backgrounds/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const jpg = import.meta.glob('../assets/backgrounds/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const png = import.meta.glob('../assets/backgrounds/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const webp = import.meta.glob('../assets/backgrounds/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const files: Record<string, string> = { ...jpg, ...png, ...webp };
 
 export const fightBackgroundKey = (id: string) => 'bg_' + id;

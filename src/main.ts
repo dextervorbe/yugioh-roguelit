@@ -10,9 +10,9 @@ import { Deck, EventScene, GameOver, Rest, Reward, Shop } from './scenes/Screens
 import { Menu } from './scenes/Menu';
 import { Select } from './scenes/Select';
 import { frameScene, refreshTextQuality, syncGameToWindow, W, H } from './ui';
-import './title-screen.css';
-import './select-screen.css';
-import './mobile.css';
+import './styles/title-screen.css';
+import './styles/select-screen.css';
+import './styles/mobile.css';
 
 /** On phones, starting play goes fullscreen and holds landscape where the browser allows it (not iPhone Safari). */
 function goFullscreenOnTouch() {

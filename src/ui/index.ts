@@ -1,8 +1,8 @@
 import * as Phaser from 'phaser';
-import { CardDef, kwList } from './core/defs';
-import { Content } from './core/content';
-import { SETS, tex } from './art';
-import { cardArtKey } from './cards';
+import { CardDef, kwList } from '../core/defs';
+import { Content } from '../core/content';
+import { SETS, tex } from '../render/art';
+import { cardArtKey } from '../render/cards';
 
 export const W = 1280, H = 720;
 /** Pixel titles, buttons, and short labels. */

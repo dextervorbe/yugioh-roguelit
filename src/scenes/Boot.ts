@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
-import { createAnims, generateCreatureTextures, preloadStrips, trimSpriteSet } from '../art';
-import { preloadFightBackgrounds } from '../backgrounds';
-import { preloadCardArt } from '../cards';
+import { createAnims, generateCreatureTextures, preloadStrips, trimSpriteSet } from '../render/art';
+import { preloadFightBackgrounds } from '../render/backgrounds';
+import { preloadCardArt } from '../render/cards';
 import { txt, W, H } from '../ui';
 
 export class Boot extends Phaser.Scene {

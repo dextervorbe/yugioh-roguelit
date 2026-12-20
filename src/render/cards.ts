@@ -1,7 +1,12 @@
 import * as Phaser from 'phaser';
 
 /** Painted card illustrations, keyed by card id. */
-export const cardArts = import.meta.glob('./assets/cards/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+export const cardArts = import.meta.glob('../assets/cards/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+
+/** Painted illustration for one card, or undefined when that card has none. */
+export function cardArtUrl(id: string) {
+  return cardArts[`../assets/cards/${id}.jpg`];
+}
 
 export const cardArtKey = (id: string) => 'cardart_' + id;
 

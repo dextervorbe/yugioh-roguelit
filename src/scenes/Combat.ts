@@ -1,10 +1,10 @@
 import * as Phaser from 'phaser';
-import { SETS, SET_FALLBACK, STRIPS, hasSet, stripOrigin, tex } from '../art';
+import { SETS, SET_FALLBACK, STRIPS, hasSet, stripOrigin, tex } from '../render/art';
 import { Combat as Engine, CombatEvent, EnemyState, MAX_UNITS, UnitState } from '../core/combat';
 import { CardDef, kwList, needsAlly, needsTarget } from '../core/defs';
 import { G, SPEEDS, getSpeedIndex, route, setSpeedIndex } from '../state';
 import { characterArt, characterName } from '../core/run';
-import { fightSceneFor, placeFightBackground } from '../backgrounds';
+import { fightSceneFor, placeFightBackground } from '../render/backgrounds';
 import { backdrop, bar, button, menuButton, CARD_H, CARD_W, cardReadout, cardView, COLORS, endTurnButton, floatText, handCard, HAND_H, HAND_W, heading, openCardChoice, openYesNo, PREVIEW_H, PREVIEW_W, tween, txt, wait, W, H } from '../ui';
 
 type PileKind = 'discard' | 'exhausted' | 'graveyard';

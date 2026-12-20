@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { CharacterDescription } from '../core/defs';
-import { PORTRAITS } from '../art';
-import { cardArts } from '../cards';
+import { PORTRAITS } from '../render/art';
+import { cardArtUrl } from '../render/cards';
 import { G, newRun, route } from '../state';
 
 const IDS = ['yugi', 'kiba'] as const;
@@ -192,7 +192,7 @@ export class Select extends Phaser.Scene {
       tile.setAttribute('aria-label', `View ${def.name}`);
       const art = document.createElement('div');
       art.className = 'select-card-art';
-      const url = cardArts[`./assets/cards/${id}.jpg`];
+      const url = cardArtUrl(id);
       if (url) art.style.backgroundImage = `url("${url}")`;
       const cost = document.createElement('span');
       cost.className = 'select-card-cost';
@@ -229,7 +229,7 @@ export class Select extends Phaser.Scene {
     if (!id) return;
     const def = G.content.card(id);
     const art = document.getElementById('select-zoom-art');
-    const url = cardArts[`./assets/cards/${id}.jpg`];
+    const url = cardArtUrl(id);
     if (art) art.style.backgroundImage = url ? `url("${url}")` : '';
     text('select-zoom-cost', String(def.cost));
     text('select-zoom-name', def.name);

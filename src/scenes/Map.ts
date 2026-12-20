@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { NodeType } from '../core/map';
-import { fightBackgroundKey } from '../backgrounds';
+import { fightBackgroundKey } from '../render/backgrounds';
 import { G, route } from '../state';
 import { keepScrollY, txt, view, W } from '../ui';
 

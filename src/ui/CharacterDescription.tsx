@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { CharacterDescription as Description, DescPart } from '../core/defs';
+import type { CharacterDescription as Description, DescPart } from '../../core/defs';
 import { pickDescription, subscribeDescriptions, type DescriptionSlot } from './descriptionOverlay';
 import './character-description.css';
 

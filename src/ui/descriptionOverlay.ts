@@ -1,4 +1,4 @@
-import type { CharacterDescription } from '../core/defs';
+import type { CharacterDescription } from '../../core/defs';
 
 export interface DescriptionSlot {
   id: string;
