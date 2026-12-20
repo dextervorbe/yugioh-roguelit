@@ -258,8 +258,11 @@ export class MapScene extends Phaser.Scene {
 
     // Start a little above the current row, then scroll with the wheel or by dragging.
     const focusRow = s.current >= 0 ? m.nodes[s.current].row : 0;
-    cam.scrollY = Phaser.Math.Clamp(worldH - 90 - focusRow * ROW_H - viewH() * 0.7, 0, maxScroll());
+    const focusScroll = () => Phaser.Math.Clamp(worldH - 90 - focusRow * ROW_H - viewH() * 0.7, 0, maxScroll());
+    let browsed = false;
+    cam.scrollY = focusScroll();
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+      browsed = true;
       cam.scrollY = Phaser.Math.Clamp(cam.scrollY + dy, 0, maxScroll());
       this.hideTip();
     });
@@ -268,7 +271,7 @@ export class MapScene extends Phaser.Scene {
     this.input.on('pointerup', () => { dragY = null; this.time.delayedCall(0, () => { dragged = false; }); });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (dragY === null || !p.isDown) return;
-      if (Math.abs(p.y - startY) > 8) { dragged = true; this.hideTip(); }
+      if (Math.abs(p.y - startY) > 8) { dragged = true; browsed = true; this.hideTip(); }
       cam.scrollY = Phaser.Math.Clamp(cam.scrollY - (p.y - dragY), 0, maxScroll()); dragY = p.y;
     });
 
@@ -283,7 +286,7 @@ export class MapScene extends Phaser.Scene {
       const left = (W - gw) / 2;
       corners.forEach((c, k) => c.setPosition(k % 2 ? left + gw : left, k >= 2 ? gh : 0));
       pill.setY(gh - 22 - 17);
-      cam.scrollY = Phaser.Math.Clamp(cam.scrollY, 0, maxScroll());
+      cam.scrollY = browsed ? Phaser.Math.Clamp(cam.scrollY, 0, maxScroll()) : focusScroll();
     };
     layout();
     this.scale.on('resize', layout);

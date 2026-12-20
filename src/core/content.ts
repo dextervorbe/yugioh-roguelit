@@ -128,7 +128,7 @@ export function defaultContent(): Content {
       { kind: 'damage', amount: 3, target: 'other', ifUnit: 'dark_magician' }), tags: ['dark-magician'] },
     card('magic_cylinder', 'Magic Cylinder', 2, 'trap', 'starter', "Gain 6 Block. Deal damage equal to one enemy's intended attack this turn (max 10).",
       block(6), { kind: 'reflect', amount: 10, target: 'single' }),
-    card('kuriboh', 'Kuriboh', 1, 'summon', 'starter', 'Summon Kuriboh (0/1). He never attacks. He cancels the next enemy attack (a single-target attack up to 12 damage, or an entire AoE). Then he is destroyed.',
+    card('kuriboh', 'Kuriboh', 1, 'summon', 'starter', 'Summon Kuriboh (0/1). He never attacks. Enemies must target him first. He cancels the next enemy attack (a single-target attack up to 12 damage, or an entire AoE). Then he is destroyed.',
       summon('kuriboh')),
     { ...card('dark_hole', 'Dark Hole', 3, 'spell', 'rare', 'Remove all enemy buffs. Deal 8 damage to all enemies. This turn, enemies deal 5 less damage. Exhaust.',
       { kind: 'dispel', amount: 0, target: 'all' },

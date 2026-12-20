@@ -1129,7 +1129,8 @@ export class Combat {
       case 'hunt': {
         const per = this.intentDamage(e);
         e.charged = false; e.weak = 0;
-        const slot = this.highestAttackSlot();
+        const k = this.kuribohSlot();
+        const slot = k >= 0 ? k : this.highestAttackSlot();
         if (slot < 0) this.hitPlayerSide(e, per);
         else this.damageUnit(slot, per, e.uid);
         break;
@@ -1145,7 +1146,7 @@ export class Combat {
    * Multiplied, he cancels every attack of any size and stays until the enemy turn is over.
    */
   private kuribohCancels(e: EnemyState): boolean {
-    const slot = this.s.units.findIndex((u) => u?.unitId === 'kuriboh');
+    const slot = this.kuribohSlot();
     if (slot < 0 || !e.intent) return false;
     const k = this.s.units[slot]!;
     const aoe = e.intent.kind === 'sweep' || e.intent.kind === 'attackUnits';
@@ -1172,9 +1173,16 @@ export class Combat {
     return best;
   }
 
-  /** Single-target enemy hit: leftmost Guard unit takes it, else the player through block. */
+  /** Kuriboh draws every single-target attack while he is out. */
+  private kuribohSlot(): number {
+    return this.s.units.findIndex((u) => u?.unitId === 'kuriboh');
+  }
+
+  /** Single-target enemy hit: Kuriboh takes it, then the leftmost Guard unit, else the player through block. */
   private hitPlayerSide(e: EnemyState, amount: number) {
     const s = this.s;
+    const k = this.kuribohSlot();
+    if (k >= 0) { this.damageUnit(k, amount, e.uid); return; }
     const g = s.units.findIndex((u) => u && has(u.keywords, KW.Guard));
     if (g >= 0) { this.damageUnit(g, amount, e.uid); return; }
     this.hitPlayer(e, amount);

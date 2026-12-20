@@ -2,12 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#07060f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>YugiLite</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Cormorant+Garamond:wght@500;700&family=Fira+Sans:wght@700&family=Pixelify+Sans:wght@500;700&family=Roboto+Condensed:wght@400;500;600;700&family=Roboto+Slab:wght@800&family=Source+Sans+3:wght@500;600;700&display=swap" rel="stylesheet" />
-  <style>html,body{background:#07060f;height:100%;margin:0;overflow:hidden}#game{width:100%;height:100%}#game canvas{image-rendering:-webkit-optimize-contrast;image-rendering:crisp-edges;image-rendering:pixelated}</style>
+  <style>html,body{background:#07060f;height:100%;height:100dvh;margin:0;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}body{touch-action:manipulation}#game{width:100%;height:100%}#game canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;image-rendering:-webkit-optimize-contrast;image-rendering:crisp-edges;image-rendering:pixelated}</style>
 </head>
 <body>
   <div id="game"></div>
@@ -116,6 +120,10 @@
     </div>
   </main>
   <div id="descriptions"></div>
+  <div class="rotate-hint" aria-live="polite">
+    <svg aria-hidden="true" viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="42" rx="4"/><path d="M29 42h6"/><path d="M8 40a24 24 0 0 0 20 18"/><path d="M22 54l6 4-1-7"/></svg>
+    <p>Turn your phone sideways to play</p>
+  </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

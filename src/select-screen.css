@@ -358,10 +358,59 @@
 .select-modal-actions { display: flex; gap: 12px; }
 .select-modal-actions button { flex: 1; height: 46px; font-family: "Pixelify Sans", sans-serif; font-size: 18px; }
 #select-start { background: linear-gradient(180deg, #e6c36a, #a16207); color: #1b1020; }
-@media (max-width: 860px) {
-  .select-stage { grid-template-columns: 1fr; }
-  .select-portrait { min-height: 280px; }
-  .select-roster { grid-template-columns: 1fr 1fr; }
-  .select-top { grid-template-columns: 1fr auto; }
+/* Phones and small windows: the page scrolls instead of squeezing, and the roster sits above the details. */
+@media (max-width: 860px), (max-height: 560px) {
+  .select-screen.is-open {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 10px;
+    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+  .select-top { grid-template-columns: 1fr auto; gap: 10px; }
+  .select-top h1 { font-size: 22px; }
   .select-hint { display: none; }
+  .select-top button { height: 36px; padding: 0 14px; }
+  .select-roster { order: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .select-stage { order: 2; flex: none; gap: 10px; }
+  .select-roster button, .select-locked { min-height: 0; gap: 8px; padding: 6px 8px; }
+  .select-roster button strong, .select-locked strong { font-size: 15px; }
+  .select-roster button span, .select-locked span span { font-size: 12px; }
+  .select-mark { width: 30px; height: 30px; font-size: 13px; }
+  .select-panel { overflow: visible; gap: 10px; padding: 12px; }
+  .select-heading { gap: 10px; padding-bottom: 8px; }
+  .select-heading h2 { font-size: 24px; }
+  .select-view, #select-cards-close { height: 36px; padding: 0 12px; font-size: 14px; }
+  .select-stats { gap: 8px; }
+  .select-stat { padding: 8px 10px; }
+  .select-deck { padding: 8px 10px; }
+  .select-deck ul { gap: 2px 12px; font-size: 14px; }
+  .select-lore { max-height: none; font-size: 14px; }
+  .select-lock { align-self: stretch; min-width: 0; height: 48px; font-size: 20px; }
+  .select-portrait-plaque { width: calc(100% - 16px); margin: 8px; padding: 6px 10px 8px; }
+  #select-portrait-name { font-size: 20px; }
+  #select-portrait-title { font-size: 14px; }
+  .select-portrait img { bottom: 64px; max-height: calc(100% - 80px); }
+  .select-cards-card { width: calc(100% - 16px); max-height: calc(100% - 16px); gap: 10px; padding: 12px; }
+  .select-cards-head h2 { font-size: 20px; }
+  .select-cards-head p { font-size: 13px; }
+  .select-cards-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .select-modal { position: fixed; }
+  .select-modal-card { padding: 16px; }
+  .select-modal-card h2 { margin-bottom: 8px; font-size: 22px; }
+  .select-modal-card dl { margin-bottom: 12px; }
+  .select-modal-card dl div { padding: 5px 0; }
+}
+/* Upright phones: one column, with a shorter portrait on top. */
+@media (max-width: 860px) and (orientation: portrait) {
+  .select-stage { grid-template-columns: 1fr; }
+  .select-portrait { height: min(46vh, 340px); }
+  .select-roster { grid-template-columns: 1fr 1fr; }
+}
+/* Sideways phones: portrait beside the details, sized to the screen height. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .select-stage { grid-template-columns: minmax(180px, 2fr) 3fr; }
+  .select-portrait { position: sticky; top: 0; height: calc(100dvh - 28px); max-height: 100%; min-height: 240px; }
+  .select-stats { grid-template-columns: 1fr 1fr; }
+  .select-cards-head p { display: none; }
+  .select-zoom-body p { font-size: 15px; }
 }

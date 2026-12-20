@@ -12,6 +12,18 @@ import { Select } from './scenes/Select';
 import { frameScene, refreshTextQuality, syncGameToWindow, W, H } from './ui';
 import './title-screen.css';
 import './select-screen.css';
+import './mobile.css';
+
+/** On phones, starting play goes fullscreen and holds landscape where the browser allows it (not iPhone Safari). */
+function goFullscreenOnTouch() {
+  if (!matchMedia('(pointer: coarse)').matches) return;
+  const root = document.documentElement;
+  if (document.fullscreenElement || !root.requestFullscreen) return;
+  root.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
+    .catch(() => { /* Declined or unsupported. The rotate hint covers it. */ });
+}
+for (const id of ['new-run', 'continue', 'duel-yugi']) document.getElementById(id)?.addEventListener('click', goFullscreenOnTouch);
 
 const descriptions = document.getElementById('descriptions');
 if (descriptions) createRoot(descriptions).render(createElement(CharacterDescriptionLayer));
