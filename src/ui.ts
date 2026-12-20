@@ -6,7 +6,7 @@ import { cardArtKey } from './cards';
 
 export const W = 1280, H = 720;
 /** Pixel titles, buttons, and short labels. */
-export const FONT_TITLE = '"Pixelify Sans", "Trebuchet MS", sans-serif';
+export const FONT_TITLE = '"Roboto Condensed", "Arial Narrow", sans-serif';
 /** Sentences, numbers, and card abilities. */
 export const FONT_BODY = '"Source Sans 3", "Segoe UI", sans-serif';
 export const FONT = FONT_BODY;
@@ -14,13 +14,17 @@ export const COLORS = { bg: 0x0d0b1a, panel: 0x1b1733, gold: 0xf5c84c, text: '#f
 
 const liveText = new Set<Phaser.GameObjects.Text>();
 
-/** How many pixels to rasterize per game pixel, so FIT scaling does not blur the glyphs. */
-export function textResolutionFor(game: Phaser.Game) {
-  const dw = game.scale.displaySize.width || window.innerWidth;
-  const gw = game.scale.gameSize.width || W;
-  const scale = gw > 0 ? dw / gw : 1;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  return Math.max(2, Math.round(scale * dpr * 2) / 2);
+/**
+ * The board in layout units (1280×720, grown to the window's shape).
+ * The canvas itself is this times ZOOM, so it draws at the screen's real pixel density.
+ */
+export const view = { width: W, height: H };
+let ZOOM = 1;
+export const viewZoom = () => ZOOM;
+
+/** How many pixels to rasterize per layout pixel, so glyphs land 1:1 on screen pixels. */
+export function textResolutionFor(_game: Phaser.Game) {
+  return Math.max(1, Math.ceil(ZOOM * 2) / 2);
 }
 
 function sharpen(t: Phaser.GameObjects.Text) {
@@ -561,8 +565,29 @@ export function openCardChoice(
       if (glow) glow.setAlpha(0);
       face.setDepth(1);
     });
-    face.on('pointerup', () => finish(() => onPick(i)));
+    face.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (closed) return;
+      if (p.wasTouch) { read(i); return; }
+      finish(() => onPick(i));
+    });
   });
+  // Phones confirm twice: a tap opens a large copy to read, and its button makes the pick.
+  let reading: Phaser.GameObjects.Container | null = null;
+  const confirmLabel = /^Discard/.test(title) ? 'Discard' : /^Summon/.test(title) ? 'Summon' : 'Take card';
+  const read = (i: number) => {
+    reading?.destroy();
+    const r = scene.add.container(0, 0);
+    const shade = scene.add.rectangle(W / 2, H / 2, 8000, 8000, 0x04010f, 0.7).setInteractive();
+    shade.on('pointerup', () => { r.destroy(); reading = null; });
+    const y = 28 + PREVIEW_H / 2;
+    const face = cardReadout(scene, content, cards[i].def, W / 2, y);
+    const by = y + PREVIEW_H / 2 + 40;
+    const pick = button(scene, W / 2 - 84, by, confirmLabel, () => finish(() => onPick(i)), 150, 54, 0xb45309);
+    const back = button(scene, W / 2 + 84, by, 'Back', () => { r.destroy(); reading = null; }, 150, 54, 0x3f3f46);
+    r.add([shade, face, pick, back]);
+    layer.add(r);
+    reading = r;
+  };
   if (!any) {
     const back = button(scene, W / 2, 600, 'Return to deck', () => finish(onPass), 240, 52, 0x3f3f46);
     layer.add(back);
@@ -793,28 +818,30 @@ export function syncGameToWindow(game: Phaser.Game) {
   const aspect = parent.width / parent.height;
   const width = aspect > W / H ? Math.max(W, Math.round(H * aspect)) : W;
   const height = aspect > W / H ? H : Math.max(H, Math.round(W / aspect));
-  if (game.scale.gameSize.width === width && game.scale.gameSize.height === height) return;
-  game.scale.setGameSize(width, height);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const pw = Math.round(parent.width * dpr), ph = Math.round(parent.height * dpr);
+  view.width = width;
+  view.height = height;
+  ZOOM = pw / width;
+  if (game.scale.gameSize.width === pw && game.scale.gameSize.height === ph) return;
+  game.scale.setGameSize(pw, ph);
 }
 
-/** Keep the board centred in a window that is wider or taller than 16:9. */
+/** Cameras whose scene scrolls vertically itself (the map). frameScene leaves their scrollY alone. */
+const ownsScrollY = new WeakSet<Phaser.Cameras.Scene2D.Camera>();
+export function keepScrollY(cam: Phaser.Cameras.Scene2D.Camera) { ownsScrollY.add(cam); }
+
+/**
+ * Keep the board centred in a window that is wider or taller than 16:9,
+ * zoomed so one layout pixel covers ZOOM canvas pixels. Origin 0 keeps scroll = top-left of the view.
+ */
 export function frameScene(scene: Phaser.Scene) {
-  const cam = scene.cameras.main;
-  if (!cam) return;
-  const gw = scene.scale.gameSize.width;
-  const gh = scene.scale.gameSize.height;
-  const x = (W - gw) / 2;
-  const y = (H - gh) / 2;
-  if (cam.useBounds) {
-    const b = cam.getBounds();
-    const left = Math.min(b.x, x);
-    const right = Math.max(b.right, x + gw);
-    const keepY = cam.scrollY;
-    cam.setBounds(left, b.y, right - left, b.height);
-    cam.scrollX = x;
-    cam.scrollY = keepY;
-  } else {
-    cam.setScroll(x, y);
+  const x = (W - view.width) / 2;
+  const y = (H - view.height) / 2;
+  for (const cam of scene.cameras?.cameras ?? []) {
+    cam.setOrigin(0, 0).setZoom(ZOOM);
+    if (ownsScrollY.has(cam)) cam.scrollX = x;
+    else cam.setScroll(x, y);
   }
 }
 
@@ -822,8 +849,8 @@ export function frameScene(scene: Phaser.Scene) {
 export function backdrop(s: Phaser.Scene, top = 0x1a1238, bottom = 0x07060f) {
   const g = s.add.graphics().setScrollFactor(1, 0);
   const draw = () => {
-    const gw = Math.max(W, s.scale.gameSize.width);
-    const gh = Math.max(H, s.scale.gameSize.height);
+    const gw = Math.max(W, view.width);
+    const gh = Math.max(H, view.height);
     const x = (W - gw) / 2;
     g.clear();
     g.fillGradientStyle(top, top, bottom, bottom, 1).fillRect(x, 0, gw, gh);

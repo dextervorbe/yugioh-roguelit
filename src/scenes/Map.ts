@@ -2,10 +2,10 @@ import * as Phaser from 'phaser';
 import { NodeType } from '../core/map';
 import { fightBackgroundKey } from '../backgrounds';
 import { G, route } from '../state';
-import { txt, W } from '../ui';
+import { keepScrollY, txt, view, W } from '../ui';
 
 const CINZEL = '"Cinzel", "Times New Roman", serif';
-const PIXEL = '"Pixelify Sans", "Trebuchet MS", sans-serif';
+const PIXEL = '"Roboto Condensed", "Arial Narrow", sans-serif';
 const CREAM = '#fff4d6';
 
 type Icon = { glyph: string } | { path: string; width: number; size: number; legendPath: string; legendWidth: number };
@@ -194,10 +194,10 @@ export class MapScene extends Phaser.Scene {
   create() {
     const run = G.run!; const s = run.s; const m = s.map;
     const worldH = TOP + (m.rows + 1) * ROW_H + 80;
-    const viewH = () => this.scale.gameSize.height;
+    const viewH = () => view.height;
     const maxScroll = () => Math.max(0, worldH - viewH());
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, W, worldH);
+    keepScrollY(cam);
 
     const rnd = new Phaser.Math.RandomDataGenerator([String(s.seed)]);
     const pos = m.nodes.map((n) => ({
@@ -271,13 +271,13 @@ export class MapScene extends Phaser.Scene {
     this.input.on('pointerup', () => { dragY = null; this.time.delayedCall(0, () => { dragged = false; }); });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (dragY === null || !p.isDown) return;
-      if (Math.abs(p.y - startY) > 8) { dragged = true; browsed = true; this.hideTip(); }
-      cam.scrollY = Phaser.Math.Clamp(cam.scrollY - (p.y - dragY), 0, maxScroll()); dragY = p.y;
+      if (Math.abs(p.y - startY) > 8 * cam.zoom) { dragged = true; browsed = true; this.hideTip(); }
+      cam.scrollY = Phaser.Math.Clamp(cam.scrollY - (p.y - dragY) / cam.zoom, 0, maxScroll()); dragY = p.y;
     });
 
     const pill = this.scrollPill();
     const layout = () => {
-      const gw = this.scale.gameSize.width, gh = viewH();
+      const gw = view.width, gh = viewH();
       if (bg) {
         const src = bg.texture.getSourceImage() as { width: number; height: number };
         bg.setScale(Math.max((gh + maxScroll() * PARALLAX) / src.height, gw / src.width));
@@ -362,7 +362,7 @@ export class MapScene extends Phaser.Scene {
     c.add([g, title, desc, st]);
 
     const cam = this.cameras.main;
-    const left = cam.scrollX + 10, right = cam.scrollX + this.scale.gameSize.width - 10;
+    const left = cam.scrollX + 10, right = cam.scrollX + view.width - 10;
     const r = nodeSize(n.type) / 2;
     const screenY = at.y - cam.scrollY;
     const x = Phaser.Math.Clamp(at.x - w / 2, left, right - w);

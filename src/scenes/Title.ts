@@ -3,7 +3,7 @@ import { Combat } from '../core/combat';
 import { Rng } from '../core/rng';
 import { Run } from '../core/run';
 import { G, hasSave, loadSave, route } from '../state';
-import { backdrop, W, H } from '../ui';
+import { backdrop, view, W, H } from '../ui';
 
 /** The title painting covers the window. Fight scenes do not use this image. */
 function placeHomeBackground(scene: Phaser.Scene) {
@@ -14,8 +14,8 @@ function placeHomeBackground(scene: Phaser.Scene) {
   const src = texture.getSourceImage() as { width: number; height: number };
   const img = scene.add.image(W / 2, H / 2, key).setDepth(-20);
   const layout = () => {
-    const gw = scene.scale.gameSize.width;
-    const gh = scene.scale.gameSize.height;
+    const gw = view.width;
+    const gh = view.height;
     img.setPosition(W / 2, H / 2).setScale(Math.max(gw / src.width, gh / src.height));
   };
   layout();

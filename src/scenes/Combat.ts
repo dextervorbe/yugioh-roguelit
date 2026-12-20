@@ -216,6 +216,8 @@ export class CombatScene extends Phaser.Scene {
   private handHover: number | null = null;
   private previewLayer: Phaser.GameObjects.Container | null = null;
   private previewUid: number | null = null;
+  /** The open reading copy came from a tap, so it carries Use / Cancel and stays until one is pressed. */
+  private previewTouch = false;
   private previewShow?: Phaser.Time.TimerEvent;
   private previewHide?: Phaser.Time.TimerEvent;
   private handScroll = 0;
@@ -243,6 +245,8 @@ export class CombatScene extends Phaser.Scene {
   private pilePreviewHide?: Phaser.Time.TimerEvent;
   private endBtn!: ReturnType<typeof endTurnButton>;
   private hint!: Phaser.GameObjects.Text;
+  /** Backs out of picking a target. Phones have no right-click or Esc. */
+  private cancelBtn!: ReturnType<typeof button>;
   private dispEnergy = 0;
   private speed = 0.65;
 
@@ -285,6 +289,8 @@ export class CombatScene extends Phaser.Scene {
     const handY = (H - 46) - (HAND_H * handScale) / 2;
     this.endBtn = endTurnButton(this, W - 96, handY + 8, () => this.onEndTurn());
     this.hint = txt(this, W / 2, 24, '', 20, '#fde68a').setOrigin(0.5, 0);
+    this.cancelBtn = button(this, W / 2, 82, 'Cancel', () => this.cancelTarget(), 150, 46, 0x3f3f46);
+    this.cancelBtn.setDepth(1500).setVisible(false);
     menuButton(this);
     // One clock for poses, bolts, and hits, so a wind-up still lines up with the release.
     let si = getSpeedIndex();
@@ -305,6 +311,7 @@ export class CombatScene extends Phaser.Scene {
       this.previewLayer?.destroy();
       this.previewLayer = null;
       this.previewUid = null;
+      this.previewTouch = false;
       this.closePile();
     });
     this.arrow = this.add.graphics().setDepth(900);
@@ -363,7 +370,7 @@ export class CombatScene extends Phaser.Scene {
     if (why === 'needsReplace') {
       this.targeting = i;
       this.aim = 'ally';
-      this.hint.setText('Choose a summon to replace (right-click or Esc to cancel)');
+      this.aimHint('Choose a summon to replace', 'cancel');
       this.markAllies(true);
       this.layoutHand();
       return;
@@ -373,7 +380,7 @@ export class CombatScene extends Phaser.Scene {
       if (filled.length === 1) { this.commit(() => this.engine.play(i, -1, filled[0]), i); return; }
       this.targeting = i;
       this.aim = 'ally';
-      this.hint.setText('Choose a summon (right-click or Esc to cancel)');
+      this.aimHint('Choose a summon', 'cancel');
       this.markAllies(true);
       this.layoutHand();
       return;
@@ -383,7 +390,7 @@ export class CombatScene extends Phaser.Scene {
       if (alive.length === 1) { this.commit(() => this.engine.play(i, this.engine.s.enemies.indexOf(alive[0])), i); return; }
       this.targeting = i;
       this.aim = 'enemy';
-      this.hint.setText('Choose a target (right-click or Esc to cancel)');
+      this.aimHint('Choose a target', 'cancel');
       this.layoutHand();
       return;
     }
@@ -436,10 +443,18 @@ export class CombatScene extends Phaser.Scene {
     }
   }
 
+  /** A pick-something prompt, with a button for backing out that works without a mouse or keyboard. */
+  private aimHint(text: string, action: 'cancel' | 'go back' | 'skip') {
+    const touch = matchMedia('(pointer: coarse)').matches;
+    this.hint.setText(touch ? text : `${text} (right-click or Esc to ${action})`);
+    this.cancelBtn.setLabel(action === 'go back' ? 'Back' : action === 'skip' ? 'Skip' : 'Cancel').setVisible(true);
+  }
+
   private finishReplace() {
     const done = this.replaceWait;
     this.replaceWait = null;
     this.hint.setText('');
+    this.cancelBtn.setVisible(false);
     this.markAllies(false);
     done?.();
   }
@@ -455,6 +470,7 @@ export class CombatScene extends Phaser.Scene {
     this.attackQueue = [];
     this.attackPicks = {};
     this.hint.setText('');
+    this.cancelBtn.setVisible(false);
     this.arrow.clear();
     this.markAllies(false);
     this.layoutHand();
@@ -505,7 +521,7 @@ export class CombatScene extends Phaser.Scene {
       return;
     }
     this.units.get(u.uid)?.sprite.setTint(0xffd27a);
-    this.hint.setText(`Choose who ${G.content.unit(u.unitId).name} attacks (right-click or Esc to go back)`);
+    this.aimHint(`Choose who ${G.content.unit(u.unitId).name} attacks`, 'go back');
     this.drawArrow(this.input.activePointer);
   }
 
@@ -1190,13 +1206,14 @@ export class CombatScene extends Phaser.Scene {
       if (this.handHover !== i) return;
       this.handHover = null;
       if (this.targeting === null) this.placeCard(i);
-      this.schedulePreviewHide();
+      if (!this.previewTouch) this.schedulePreviewHide();
     });
     c.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       const i = this.hand.indexOf(c);
       if (i < 0 || this.busy) return;
-      if (pointer.wasTouch && this.previewUid !== c.getData('uid')) {
-        this.showPreview(i);
+      if (pointer.wasTouch) {
+        // Phones confirm twice: the tap opens the reading copy, and its Use button plays the card.
+        if (this.targeting === null && !(this.previewTouch && this.previewUid === c.getData('uid'))) this.showPreview(i, true);
         return;
       }
       this.hidePreview();
@@ -1257,7 +1274,7 @@ export class CombatScene extends Phaser.Scene {
     if (choice.mode === 'replace') {
       return new Promise((resolve) => {
         this.replaceWait = resolve;
-        this.hint.setText('Choose a summon to replace (right-click or Esc to skip)');
+        this.aimHint('Choose a summon to replace', 'skip');
         this.markAllies(true);
       });
     }
@@ -1308,11 +1325,11 @@ export class CombatScene extends Phaser.Scene {
     this.previewShow = this.time.delayedCall(180, () => this.showPreview(i));
   }
 
-  private showPreview(i: number) {
+  private showPreview(i: number, touch = false) {
     const card = this.hand[i];
     if (!card?.active || this.busy || this.targeting !== null) return;
     const uid = card.getData('uid') as number;
-    if (this.previewUid === uid) return;
+    if (this.previewUid === uid && this.previewTouch === touch) return;
     this.hidePreview();
     const ci = this.engine.s.hand.find((h) => h.uid === uid);
     if (!ci) return;
@@ -1321,9 +1338,20 @@ export class CombatScene extends Phaser.Scene {
     this.tweens.add({ targets: face, alpha: 1, scale: 1, duration: 140, ease: 'Sine.easeOut' });
     face.setInteractive(new Phaser.Geom.Rectangle(-PREVIEW_W / 2, -PREVIEW_H / 2, PREVIEW_W, PREVIEW_H), Phaser.Geom.Rectangle.Contains);
     face.on('pointerover', () => { this.previewHide?.remove(false); this.previewHide = undefined; });
-    face.on('pointerout', () => this.schedulePreviewHide());
+    face.on('pointerout', () => { if (!this.previewTouch) this.schedulePreviewHide(); });
+    if (touch) {
+      const y = PREVIEW_H / 2 + 38;
+      const use = button(this, -78, y, 'Use card', () => {
+        const at = this.hand.findIndex((h) => h.getData('uid') === uid);
+        this.hidePreview();
+        if (at >= 0) this.onCardClicked(at);
+      }, 142, 52, 0xb45309);
+      const cancel = button(this, 78, y, 'Cancel', () => this.hidePreview(), 142, 52, 0x3f3f46);
+      face.add([use, cancel]);
+    }
     this.previewLayer = face;
     this.previewUid = uid;
+    this.previewTouch = touch;
   }
 
   /** Leave a moment to move from the hand card onto the reading copy. */
@@ -1343,6 +1371,7 @@ export class CombatScene extends Phaser.Scene {
     this.previewLayer?.destroy();
     this.previewLayer = null;
     this.previewUid = null;
+    this.previewTouch = false;
   }
 
   /** Slide one card to its upright slot. Hover only nudges that card; a separate copy is for reading. */

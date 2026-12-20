@@ -33,7 +33,8 @@ async function fontsReady() {
     await Promise.race([
       (async () => {
         await document.fonts.ready;
-        await document.fonts.load('700 32px "Pixelify Sans"');
+        await document.fonts.load('700 32px "Roboto Condensed"');
+        await document.fonts.load('600 16px "Roboto Condensed"');
         await document.fonts.load('600 18px "Source Sans 3"');
         await document.fonts.load('700 24px "Fira Sans"');
         await document.fonts.load('700 16px "Fira Sans"');
@@ -41,7 +42,7 @@ async function fontsReady() {
         await document.fonts.load('600 15px "Cinzel"');
         await document.fonts.load('700 16px "Cinzel"');
         await document.fonts.load('900 28px "Cinzel"');
-        await document.fonts.load('500 16px "Pixelify Sans"');
+        await document.fonts.load('500 16px "Roboto Condensed"');
       })(),
       new Promise((resolve) => window.setTimeout(resolve, 2500)),
     ]);

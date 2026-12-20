@@ -17,7 +17,8 @@
   background: radial-gradient(ellipse at 50% -10%, #3a1868 0%, #12081f 42%, #07060f 100%);
 }
 .select-screen h1, .select-screen h2, .select-portrait-plaque, .select-lock, .select-roster button, .select-modal-actions button {
-  font-family: "Pixelify Sans", "Trebuchet MS", sans-serif;
+  font-family: "Roboto Condensed", "Arial Narrow", sans-serif;
+  font-weight: 700;
 }
 .select-top {
   display: grid;
@@ -100,6 +101,8 @@
   gap: 14px;
   padding: 18px 18px 16px;
 }
+/* When the panel runs out of height it scrolls. Its sections keep their size instead of being squashed. */
+.select-panel > * { flex-shrink: 0; }
 .select-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 2px solid #e6c36a; padding-bottom: 10px; }
 .select-view, #select-cards-close {
   height: 40px;
@@ -107,7 +110,7 @@
   border: 2px solid #e6c36a;
   background: linear-gradient(180deg, #6d3488 0%, #3a1860 100%);
   color: #f6f0e4;
-  font: 600 16px "Pixelify Sans", sans-serif;
+  font: 600 16px "Roboto Condensed", sans-serif;
   letter-spacing: 0.03em;
   cursor: pointer;
   box-shadow: 0 3px 0 #160820;
@@ -183,7 +186,7 @@
   margin: 0;
   padding: 12px 14px 12px 62px;
   background: rgba(16, 8, 28, 0.8);
-  font: 600 20px "Pixelify Sans", sans-serif;
+  font: 600 20px "Roboto Condensed", sans-serif;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #f6f0e4;
@@ -200,7 +203,7 @@
   border-radius: 50%;
   border: 2px solid #f6d465;
   background: #2a1450;
-  font: 700 22px "Pixelify Sans", sans-serif;
+  font: 700 22px "Roboto Condensed", sans-serif;
 }
 .select-zoom-type {
   position: absolute;
@@ -232,7 +235,7 @@
   border-radius: 50%;
   border: 2px solid #f6d465;
   background: #2a1450;
-  font: 700 16px "Pixelify Sans", sans-serif;
+  font: 700 16px "Roboto Condensed", sans-serif;
 }
 .select-card-tag {
   position: absolute;
@@ -319,7 +322,7 @@
   display: grid;
   place-items: center;
   border: 2px solid #e6c36a;
-  font-family: "Pixelify Sans", sans-serif;
+  font-family: "Roboto Condensed", sans-serif;
   background: #120818;
 }
 .select-locked {
@@ -356,10 +359,10 @@
 .select-modal-card dt { color: #c4b5d4; }
 .select-modal-card dd { margin: 0; font-weight: 700; }
 .select-modal-actions { display: flex; gap: 12px; }
-.select-modal-actions button { flex: 1; height: 46px; font-family: "Pixelify Sans", sans-serif; font-size: 18px; }
+.select-modal-actions button { flex: 1; height: 46px; font-family: "Roboto Condensed", sans-serif; font-size: 18px; }
 #select-start { background: linear-gradient(180deg, #e6c36a, #a16207); color: #1b1020; }
 /* Phones and small windows: the page scrolls instead of squeezing, and the roster sits above the details. */
-@media (max-width: 860px), (max-height: 560px) {
+@media (max-width: 860px), (max-height: 700px) {
   .select-screen.is-open {
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -384,7 +387,7 @@
   .select-stat { padding: 8px 10px; }
   .select-deck { padding: 8px 10px; }
   .select-deck ul { gap: 2px 12px; font-size: 14px; }
-  .select-lore { max-height: none; font-size: 14px; }
+  .select-lore { max-height: none; font-size: 15px; line-height: 1.4; }
   .select-lock { align-self: stretch; min-width: 0; height: 48px; font-size: 20px; }
   .select-portrait-plaque { width: calc(100% - 16px); margin: 8px; padding: 6px 10px 8px; }
   #select-portrait-name { font-size: 20px; }
@@ -407,7 +410,7 @@
   .select-roster { grid-template-columns: 1fr 1fr; }
 }
 /* Sideways phones: portrait beside the details, sized to the screen height. */
-@media (max-height: 560px) and (orientation: landscape) {
+@media (max-height: 700px) and (orientation: landscape) {
   .select-stage { grid-template-columns: minmax(180px, 2fr) 3fr; }
   .select-portrait { position: sticky; top: 0; height: calc(100dvh - 28px); max-height: 100%; min-height: 240px; }
   .select-stats { grid-template-columns: 1fr 1fr; }

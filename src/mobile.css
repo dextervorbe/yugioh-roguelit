@@ -11,7 +11,7 @@
   text-align: center;
   background: radial-gradient(ellipse at 50% 30%, #3a1868 0%, #12081f 50%, #07060f 100%);
   color: #f6f0e4;
-  font: 700 20px "Pixelify Sans", "Trebuchet MS", sans-serif;
+  font: 700 20px "Roboto Condensed", "Arial Narrow", sans-serif;
   letter-spacing: 0.04em;
 }
 .rotate-hint p { margin: 0; max-width: 260px; line-height: 1.35; }

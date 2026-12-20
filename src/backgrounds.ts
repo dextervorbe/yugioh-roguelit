@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { H, W } from './ui';
+import { H, view, W } from './ui';
 
 const GROUND = 455;
 
@@ -44,8 +44,8 @@ export function placeFightBackground(scene: Phaser.Scene, id: string) {
   const stage = scene.add.graphics().setDepth(-14);
   const shade = scene.add.graphics().setDepth(-8);
   const layout = () => {
-    const gw = scene.scale.gameSize.width;
-    const gh = scene.scale.gameSize.height;
+    const gw = view.width;
+    const gh = view.height;
     const scrollX = (W - gw) / 2;
     const scrollY = (H - gh) / 2;
     const above = sceneArt.ground - scrollY;

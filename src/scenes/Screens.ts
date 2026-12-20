@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { G, newRun, route } from '../state';
-import { backdrop, button, CARD_H, CARD_W, cardReadout, cardView, heading, menuButton, PREVIEW_H, PREVIEW_W, SHOP_CARD_H, SHOP_CARD_W, shopCard, txt, W, H } from '../ui';
+import { backdrop, button, CARD_H, CARD_W, cardReadout, cardView, heading, menuButton, PREVIEW_H, PREVIEW_W, SHOP_CARD_H, SHOP_CARD_W, shopCard, txt, view, W, H } from '../ui';
 import { fightBackgroundKey } from '../backgrounds';
 
 function header(s: Phaser.Scene, title: string, sub = '') {
@@ -131,7 +131,7 @@ export class Shop extends Phaser.Scene {
     const src = tex.getSourceImage() as { width: number; height: number };
     const img = this.add.image(W / 2, SHOP_PANEL.y, key).setOrigin(0.5, MERCHANT_COUNTER_Y / src.height).setDepth(-20);
     const layout = () => {
-      const gw = this.scale.gameSize.width, gh = this.scale.gameSize.height;
+      const gw = view.width, gh = view.height;
       const above = SHOP_PANEL.y - (H - gh) / 2, below = (H + gh) / 2 - SHOP_PANEL.y;
       img.setScale(Math.max(gw / src.width, above / MERCHANT_COUNTER_Y, below / (src.height - MERCHANT_COUNTER_Y)));
     };
